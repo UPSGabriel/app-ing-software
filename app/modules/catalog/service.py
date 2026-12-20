@@ -1,7 +1,7 @@
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import BusinessRuleError, ResourceNotFoundError
+from app.core.exceptions import BusinessRuleError
 from app.modules.catalog.models import Category, Product
 from app.modules.catalog.repository import CategoryRepository, ProductRepository
 from app.modules.catalog.schemas import CategoryCreate, ProductCreate
