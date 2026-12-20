@@ -1,8 +1,11 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.modules.health.router import router as health_router
+from app.modules.catalog.router import router as catalog_router
+from app.core.exceptions import BusinessRuleError
 
 app = FastAPI(
     title=settings.app_name,
@@ -25,6 +28,12 @@ app.add_middleware(
 )
 
 app.include_router(health_router, prefix=settings.api_v1_prefix)
+app.include_router(catalog_router, prefix=settings.api_v1_prefix)
+
+
+@app.exception_handler(BusinessRuleError)
+async def business_rule_exception_handler(request: Request, exc: BusinessRuleError) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
 
 
 @app.get("/", tags=["Sistema"], summary="Información de la API")
