@@ -270,13 +270,14 @@ class SalesService:
         shift = self.db.scalar(select(CashShift).where(CashShift.id_turno == sale.id_turno).with_for_update())
         if shift is None or shift.estado != "ABIERTO":
             raise BusinessRuleError("La venta solo puede cancelarse durante su turno abierto.")
+        previous_status = sale.estado
         sale.estado = "CANCELADA"
         record_audit(
             db=self.db,
             user_id=user_id,
             entity="VENTA",
             action="CANCELAR_BORRADOR",
-            old_value={"estado": "BORRADOR/EN_ESPERA"},
+            old_value={"estado": previous_status},
             new_value={"id_venta": sale.id_venta, "estado": "CANCELADA"},
             reason="Cancelación de venta no cobrada antes del cierre de caja.",
         )
