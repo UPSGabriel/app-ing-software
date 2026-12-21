@@ -40,6 +40,8 @@ Las pruebas automatizadas se ejecutan dentro del contenedor contra PostgreSQL. L
 | T-23 | Cajero consulta venta o turno de otro cajero | API responde 404 o no incluye registros ajenos |
 | T-24 | Registrar cantidad fraccionaria para producto por unidad | Operación rechazada; kg y litro sí aceptan fracciones |
 | T-25 | Recibir dos veces el mismo lote con fecha/ubicación distinta | Operación rechazada y stock sin cambios |
+| T-26 | Cerrar caja con ventas en borrador o espera | Cierre rechazado hasta cobrar o cancelar esas ventas |
+| T-27 | Suspender, recuperar o cancelar venta tras cierre del turno | Operación rechazada |
 
 ## Pruebas no funcionales
 
