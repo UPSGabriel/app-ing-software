@@ -41,5 +41,5 @@ class SalesRepository:
         )
         return list(self.db.scalars(statement))
 
-    def promotion_products(self, promotion_id: int) -> list[PromotionProduct]:
+    def promotion_products(self, promotion_id: int) -> List[PromotionProduct]:
         return list(self.db.scalars(select(PromotionProduct).where(PromotionProduct.id_promocion == promotion_id)))
