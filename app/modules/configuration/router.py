@@ -4,12 +4,13 @@ from fastapi import APIRouter, Depends, Query, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_current_user, require_permissions
+from app.core.dependencies import get_current_user, oauth2_scheme, require_permissions
 from app.db.session import get_db
 from app.modules.configuration.auth_service import AuthenticationService
 from app.modules.configuration.models import Role
 from app.modules.configuration.schemas import GeneralParameterRead, GeneralParameterUpdate, RoleRead, TokenRead, UserCreate, UserRead, UserUpdate
 from app.modules.configuration.service import ConfigurationService
+from app.modules.sales.auth_service import revoke_access_token
 
 router = APIRouter(tags=["Configuración y seguridad"])
 DbSession = Annotated[Session, Depends(get_db)]
@@ -18,6 +19,11 @@ DbSession = Annotated[Session, Depends(get_db)]
 @router.post("/auth/login", response_model=TokenRead, summary="Iniciar sesión")
 def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession):
     return AuthenticationService(db).login(form.username, form.password)
+
+
+@router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT, summary="Cerrar sesión")
+def logout(token: Annotated[str, Depends(oauth2_scheme)], db: DbSession):
+    revoke_access_token(db, token)
 
 
 @router.get("/auth/me", summary="Consultar sesión actual")

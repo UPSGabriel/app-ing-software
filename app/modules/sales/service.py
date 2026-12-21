@@ -9,6 +9,7 @@ from app.core.audit import record_audit
 from app.core.exceptions import BusinessRuleError, ResourceNotFoundError
 from app.core.money import money, quantity
 from app.core.security import verify_password
+from app.core.config import settings
 from app.modules.cash.models import CashMovement, CashShift
 from app.modules.catalog.models import Product
 from app.modules.configuration.models import GeneralParameter, Role, User
@@ -117,70 +118,40 @@ class SalesService:
             "pagos": payments,
         }
 
-    def _calculate_totals(self, sale: Sale, manual_pct: Decimal) -> None:
-        details = self.repo.details(sale.id_venta)
-        gross_by_product: dict[int, Decimal] = {}
-        qty_by_product: dict[int, Decimal] = {}
-        for detail in details:
-            gross_by_product[detail.id_producto] = gross_by_product.get(detail.id_producto, Decimal("0")) + detail.cantidad * detail.precio_unit
-            qty_by_product[detail.id_producto] = qty_by_product.get(detail.id_producto, Decimal("0")) + detail.cantidad
-
-        promo_discounts: dict[int, Decimal] = {d.id_det_venta: Decimal("0") for d in details}
-        promotions = self.repo.active_promotions(date.today())
-        for promotion in promotions:
-            links = self.repo.promotion_products(promotion.id_promocion)
-            if not links:
-                continue
-            requirements = {link.id_producto: link.cant_minima for link in links}
-            if promotion.tipo == "COMBO":
-                if not all(qty_by_product.get(pid, Decimal("0")) >= minimum for pid, minimum in requirements.items()):
-                    continue
-                eligible_gross = sum((gross_by_product.get(pid, Decimal("0")) for pid in requirements), Decimal("0"))
-                combo_discount = money(eligible_gross * promotion.valor_descuento / Decimal("100"))
-                if eligible_gross <= 0:
-                    continue
-                for detail in details:
-                    if detail.id_producto in requirements:
-                        share = money(combo_discount * (detail.cantidad * detail.precio_unit) / eligible_gross)
-                        promo_discounts[detail.id_det_venta] = max(promo_discounts[detail.id_det_venta], share)
-                continue
-            for detail in details:
-                minimum = requirements.get(detail.id_producto)
-                if minimum is None or detail.cantidad < minimum:
-                    continue
-                gross = detail.cantidad * detail.precio_unit
-                if promotion.tipo == "PORCENTAJE":
-                    discount = money(gross * promotion.valor_descuento / Decimal("100"))
-                elif promotion.tipo == "2X1":
-                    discount = money(Decimal(int(detail.cantidad // Decimal("2"))) * detail.precio_unit)
-                elif promotion.tipo == "3X2":
-                    discount = money(Decimal(int(detail.cantidad // Decimal("3"))) * detail.precio_unit)
-                else:
-                    discount = Decimal("0.00")
-                promo_discounts[detail.id_det_venta] = max(promo_discounts[detail.id_det_venta], discount)
-
-        gross_total = sum((d.cantidad * d.precio_unit for d in details), Decimal("0"))
-        manual_discount_total = money(gross_total * manual_pct / Decimal("100"))
-        subtotal_0 = Decimal("0.00")
-        subtotal_taxed = Decimal("0.00")
-        iva_total = Decimal("0.00")
-        for detail in details:
-            gross = detail.cantidad * detail.precio_unit
-            manual_share = money(manual_discount_total * gross / gross_total) if gross_total else Decimal("0.00")
-            discount = min(money(gross), money(promo_discounts[detail.id_det_venta] + manual_share))
-            net = money(gross - discount)
-            detail.descuento = discount
-            detail.subtotal = net
-            if detail.tarifa_iva == 0:
-                subtotal_0 += net
-            else:
-                subtotal_taxed += net
-                iva_total += money(net * detail.tarifa_iva / Decimal("100"))
-        sale.subtotal_0 = money(subtotal_0)
-        sale.subtotal_iva = money(subtotal_taxed)
-        sale.total_iva = money(iva_total)
-        sale.total_pagar = money(subtotal_0 + subtotal_taxed + iva_total)
-        sale.descuento_manual = manual_discount_total
+    def ticket(self, sale_id: int, copy: bool = False) -> dict:
+        sale = self.repo.get(sale_id)
+        if sale is None:
+            raise ResourceNotFoundError("Venta no encontrada.")
+        if sale.estado not in {"CONFIRMADA", "ANULADA"}:
+            raise BusinessRuleError("Solo se puede emitir ticket de una venta confirmada o anulada.")
+        from app.modules.configuration.models import GeneralParameter
+        from app.modules.customers.models import Customer
+        from app.modules.configuration.models import User
+        params = self.db.get(GeneralParameter, 1)
+        customer = self.db.get(Customer, sale.id_cliente)
+        cashier = self.db.get(User, sale.id_usuario)
+        data = self._serialize(sale)
+        return {
+            "negocio": params.nombre_comercial if params else "Minimercado",
+            "ruc": params.ruc_local if params else None,
+            "direccion": params.direccion_local if params else None,
+            "telefono": params.telefono_local if params else None,
+            "mensaje_pie": params.mensaje_pie_ticket if params else None,
+            "ticket": sale.num_secuencial,
+            "leyenda": "COPIA" if copy else None,
+            "estado": sale.estado,
+            "fecha_hora": sale.fecha_hora,
+            "cajero": cashier.nombres if cashier else "",
+            "cliente": customer.nombres_razon_social if customer else "CONSUMIDOR FINAL",
+            "identificacion_cliente": customer.identificacion if customer else "",
+            "detalles": data["detalles"],
+            "subtotal_0": sale.subtotal_0,
+            "subtotal_iva": sale.subtotal_iva,
+            "iva": sale.total_iva,
+            "descuento": sale.descuento_manual,
+            "total": sale.total_pagar,
+            "pagos": data["pagos"],
+        }
 
     def create(self, data: SaleCreate, user_id: int) -> dict:
         shift = self.db.scalar(select(CashShift).where(CashShift.id_usuario == user_id, CashShift.estado == "ABIERTO").with_for_update())
@@ -261,6 +232,71 @@ class SalesService:
         self.db.refresh(sale)
         return self._serialize(sale)
 
+    def _calculate_totals(self, sale: Sale, manual_pct: Decimal) -> None:
+        details = self.repo.details(sale.id_venta)
+        gross_by_product: dict[int, Decimal] = {}
+        qty_by_product: dict[int, Decimal] = {}
+        for detail in details:
+            gross_by_product[detail.id_producto] = gross_by_product.get(detail.id_producto, Decimal("0")) + detail.cantidad * detail.precio_unit
+            qty_by_product[detail.id_producto] = qty_by_product.get(detail.id_producto, Decimal("0")) + detail.cantidad
+
+        promo_discounts: dict[int, Decimal] = {d.id_det_venta: Decimal("0") for d in details}
+        promotions = self.repo.active_promotions(date.today())
+        for promotion in promotions:
+            links = self.repo.promotion_products(promotion.id_promocion)
+            if not links:
+                continue
+            requirements = {link.id_producto: link.cant_minima for link in links}
+            if promotion.tipo == "COMBO":
+                if not all(qty_by_product.get(pid, Decimal("0")) >= minimum for pid, minimum in requirements.items()):
+                    continue
+                eligible_gross = sum((gross_by_product.get(pid, Decimal("0")) for pid in requirements), Decimal("0"))
+                combo_discount = money(eligible_gross * promotion.valor_descuento / Decimal("100"))
+                if eligible_gross <= 0:
+                    continue
+                for detail in details:
+                    if detail.id_producto in requirements:
+                        share = money(combo_discount * (detail.cantidad * detail.precio_unit) / eligible_gross)
+                        promo_discounts[detail.id_det_venta] = max(promo_discounts[detail.id_det_venta], share)
+                continue
+            for detail in details:
+                minimum = requirements.get(detail.id_producto)
+                if minimum is None or detail.cantidad < minimum:
+                    continue
+                gross = detail.cantidad * detail.precio_unit
+                if promotion.tipo == "PORCENTAJE":
+                    discount = money(gross * promotion.valor_descuento / Decimal("100"))
+                elif promotion.tipo == "2X1":
+                    discount = money(Decimal(int(detail.cantidad // Decimal("2"))) * detail.precio_unit)
+                elif promotion.tipo == "3X2":
+                    discount = money(Decimal(int(detail.cantidad // Decimal("3"))) * detail.precio_unit)
+                else:
+                    discount = Decimal("0.00")
+                promo_discounts[detail.id_det_venta] = max(promo_discounts[detail.id_det_venta], discount)
+
+        gross_total = sum((d.cantidad * d.precio_unit for d in details), Decimal("0"))
+        manual_discount_total = money(gross_total * manual_pct / Decimal("100"))
+        subtotal_0 = Decimal("0.00")
+        subtotal_taxed = Decimal("0.00")
+        iva_total = Decimal("0.00")
+        for detail in details:
+            gross = detail.cantidad * detail.precio_unit
+            manual_share = money(manual_discount_total * gross / gross_total) if gross_total else Decimal("0.00")
+            discount = min(money(gross), money(promo_discounts[detail.id_det_venta] + manual_share))
+            net = money(gross - discount)
+            detail.descuento = discount
+            detail.subtotal = net
+            if detail.tarifa_iva == 0:
+                subtotal_0 += net
+            else:
+                subtotal_taxed += net
+                iva_total += money(net * detail.tarifa_iva / Decimal("100"))
+        sale.subtotal_0 = money(subtotal_0)
+        sale.subtotal_iva = money(subtotal_taxed)
+        sale.total_iva = money(iva_total)
+        sale.total_pagar = money(subtotal_0 + subtotal_taxed + iva_total)
+        sale.descuento_manual = manual_discount_total
+
     def _consume_stock(self, sale: Sale, user_id: int) -> None:
         details = self.repo.details(sale.id_venta)
         product_ids = sorted({detail.id_producto for detail in details})
@@ -290,14 +326,9 @@ class SalesService:
                 running_stock = quantity(running_stock - taken)
                 remaining = quantity(remaining - taken)
                 self.db.add(InventoryMovement(
-                    id_producto=product.id_producto,
-                    id_lote=lot.id_lote,
-                    id_usuario=user_id,
-                    tipo_mov="SALIDA_VENTA",
-                    cantidad=taken,
-                    stock_anterior=before,
-                    stock_nuevo=running_stock,
-                    motivo=f"VENTA:{sale.id_venta}",
+                    id_producto=product.id_producto, id_lote=lot.id_lote, id_usuario=user_id,
+                    tipo_mov="SALIDA_VENTA", cantidad=taken, stock_anterior=before,
+                    stock_nuevo=running_stock, motivo=f"VENTA:{sale.id_venta}",
                 ))
             if remaining > 0:
                 raise BusinessRuleError(f"Los lotes disponibles no cuadran con el stock registrado de {product.nombre}. Revise el inventario.")
@@ -319,7 +350,6 @@ class SalesService:
         cash_total = money(sum((p.monto for p in data.pagos if p.medio_pago == "EFECTIVO"), Decimal("0")))
         if change > cash_total:
             raise BusinessRuleError("El vuelto no puede superar el efectivo recibido.")
-
         self._consume_stock(sale, user_id)
         cash_change_remaining = change
         cash_net = Decimal("0.00")
@@ -340,7 +370,6 @@ class SalesService:
         if cash_change_remaining > 0:
             raise BusinessRuleError("No existe efectivo suficiente para entregar el vuelto.")
         shift.efectivo_esperado = money(shift.efectivo_esperado + cash_net)
-
         parameters = self.db.scalar(select(GeneralParameter).where(GeneralParameter.id_parametro == 1).with_for_update())
         if parameters is None:
             parameters = GeneralParameter(id_parametro=1, nombre_comercial="Minimercado")
@@ -377,13 +406,9 @@ class SalesService:
                 lot.cant_actual = quantity(lot.cant_actual + movement.cantidad)
             product.stock_actual = quantity(product.stock_actual + movement.cantidad)
             self.db.add(InventoryMovement(
-                id_producto=product.id_producto,
-                id_lote=lot.id_lote if lot else None,
-                id_usuario=admin_id,
-                tipo_mov="ANULACION_VENTA",
-                cantidad=movement.cantidad,
-                stock_anterior=before,
-                stock_nuevo=product.stock_actual,
+                id_producto=product.id_producto, id_lote=lot.id_lote if lot else None,
+                id_usuario=admin_id, tipo_mov="ANULACION_VENTA", cantidad=movement.cantidad,
+                stock_anterior=before, stock_nuevo=product.stock_actual,
                 motivo=f"ANULACION:{sale.id_venta} - {data.motivo}",
             ))
         payments = self.repo.payments(sale.id_venta)
@@ -392,11 +417,8 @@ class SalesService:
             shift.efectivo_esperado = money(max(Decimal("0"), shift.efectivo_esperado - cash_refund))
         elif shift and cash_refund > 0:
             self.db.add(CashMovement(
-                id_turno=shift.id_turno,
-                id_usuario=admin_id,
-                tipo_mov="ANULACION",
-                monto=cash_refund,
-                concepto=f"Reverso de efectivo por venta anulada {sale.num_secuencial}",
+                id_turno=shift.id_turno, id_usuario=admin_id, tipo_mov="ANULACION",
+                monto=cash_refund, concepto=f"Reverso de efectivo por venta anulada {sale.num_secuencial}",
             ))
         sale.estado = "ANULADA"
         record_audit(db=self.db, user_id=admin_id, entity="VENTA", action="ANULAR", old_value={"estado": "CONFIRMADA", "ticket": sale.num_secuencial}, new_value={"estado": "ANULADA"}, reason=data.motivo)

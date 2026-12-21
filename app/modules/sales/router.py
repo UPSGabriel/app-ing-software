@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.dependencies import require_permissions, require_roles
 from app.db.session import get_db
+from app.integrations.printing import LocalEscPosPrintAgent
 from app.modules.sales.schemas import PromotionCreate, PromotionRead, SaleConfirm, SaleCreate, SaleRead, SaleSuspend, SaleVoid
 from app.modules.sales.service import PromotionService, SalesService
 
@@ -25,6 +26,17 @@ def create_promotion(payload: PromotionCreate, db: DbSession, actor=Depends(requ
 @router.get("", response_model=list[SaleRead], summary="Listar ventas")
 def list_sales(db: DbSession, _: Annotated[object, Depends(require_permissions("sales:read"))], offset: int = Query(default=0, ge=0), limit: int = Query(default=100, ge=1, le=200)):
     return SalesService(db).list(offset, limit)
+
+
+@router.get("/{sale_id}/ticket", summary="Consultar ticket de venta")
+def get_ticket(sale_id: int, db: DbSession, _: Annotated[object, Depends(require_permissions("sales:read"))], copy: bool = False):
+    return SalesService(db).ticket(sale_id, copy)
+
+
+@router.post("/{sale_id}/ticket/print", summary="Enviar ticket al agente local ESC/POS")
+def print_ticket(sale_id: int, db: DbSession, actor=Depends(require_permissions("sales:write")), copy: bool = False, open_drawer: bool = False):
+    ticket = SalesService(db).ticket(sale_id, copy)
+    return LocalEscPosPrintAgent().send_ticket(ticket, open_drawer=open_drawer)
 
 
 @router.get("/{sale_id}", response_model=SaleRead, summary="Consultar venta")
