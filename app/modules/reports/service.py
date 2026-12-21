@@ -146,9 +146,14 @@ class ReportService:
                 Decimal("0"),
             ))
         adjusted_expected_cash = money(shift.efectivo_esperado - post_close_refunds)
-        cash_difference = money((shift.efectivo_contado or 0) - shift.efectivo_esperado) if shift.estado == "CERRADO" else None
+        cash_difference = money((shift.efectivo_contado or 0) - adjusted_expected_cash) if shift.estado == "CERRADO" else None
         card_difference = money((shift.tarjeta_contada or 0) - expected.get("TARJETA", Decimal("0"))) if shift.estado == "CERRADO" else None
         transfer_difference = money((shift.transferencia_contada or 0) - expected.get("TRANSFERENCIA", Decimal("0"))) if shift.estado == "CERRADO" else None
+        adjusted_total_difference = (
+            money(cash_difference + card_difference + transfer_difference)
+            if shift.estado == "CERRADO"
+            else None
+        )
         return {
             "turno": {
                 "id_turno": shift.id_turno,
@@ -168,7 +173,9 @@ class ReportService:
                 "diferencia_efectivo": cash_difference,
                 "diferencia_tarjeta": card_difference,
                 "diferencia_transferencia": transfer_difference,
-                "diferencia_total": shift.diferencia,
+                "diferencia_total": adjusted_total_difference,
+                "diferencia_total_al_cierre": shift.diferencia,
+                "diferencia_total_ajustada": adjusted_total_difference,
                 "estado": shift.estado,
             },
             "pagos": payments,
