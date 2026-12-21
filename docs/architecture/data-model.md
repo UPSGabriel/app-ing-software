@@ -76,7 +76,6 @@ erDiagram
         string numero_factura
         decimal total
         string estado
-        UK id_proveedor_numero_factura
     }
     DETALLE_COMPRA {
         int id_det_compra PK
@@ -166,8 +165,8 @@ erDiagram
         int id_usuario FK
         string entidad
         string accion
-        json valor_anterior
-        json valor_nuevo
+        text valor_anterior_json
+        text valor_nuevo_json
     }
     PARAMETRO_GENERAL {
         int id_parametro PK
@@ -179,6 +178,7 @@ erDiagram
 
 ## Criterios de integridad
 
+- La tabla COMPRA tiene una restricción única compuesta sobre (id_proveedor, numero_factura), para evitar registrar dos veces la misma factura de un proveedor.
 - Las relaciones de compra, venta, caja, inventario y usuarios se representan con claves foráneas.
 - Los códigos de barras, identificaciones, usuarios y números secuenciales tienen restricciones de unicidad.
 - La cantidad de inventario no puede ser negativa.
