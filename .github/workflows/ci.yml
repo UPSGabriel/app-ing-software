@@ -51,3 +51,20 @@ jobs:
         run: pytest --cov=app --cov-report=term-missing
       - name: Build Docker image
         run: docker build --tag sgm-backend-ci .
+      - name: Docker runtime smoke test
+        run: |
+          trap 'docker logs sgm-api-smoke || true; docker rm -f sgm-api-smoke >/dev/null 2>&1 || true' EXIT
+          docker run -d --name sgm-api-smoke --network host \
+            -e DATABASE_URL="$DATABASE_URL" \
+            -e SECRET_KEY="$SECRET_KEY" \
+            -e APP_ENV=test \
+            -e TZ=America/Guayaquil \
+            sgm-backend-ci
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/api/v1/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "La API en Docker no respondió al health check."
+          exit 1
