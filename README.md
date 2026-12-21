@@ -52,9 +52,12 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 El script crea .env con secretos locales aleatorios si no existe, construye PostgreSQL y FastAPI, aplica migraciones y prepara el Administrador inicial.
 
-- Swagger: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
+- Swagger local: http://localhost:8000/docs
+- ReDoc local: http://localhost:8000/redoc
 - Health: http://localhost:8000/api/v1/health
+- Desde otra estación LAN: http://IP_DEL_SERVIDOR:8000/docs
+
+El puerto 8000 de la API debe permitirse solo en el perfil de red privada del firewall de Windows. PostgreSQL queda enlazado a 127.0.0.1 y no debe exponerse a la LAN. Si se integra un frontend en otro equipo, configurar sus orígenes exactos en CORS_ORIGINS dentro de .env.
 
 ## Scripts Windows
 
