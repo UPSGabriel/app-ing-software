@@ -136,10 +136,13 @@ class PurchaseService:
         ))
         if duplicate:
             raise BusinessRuleError("Ese número de documento ya está registrado para el proveedor.")
+        product_ids = [item.id_producto for item in data.detalles]
+        if len(product_ids) != len(set(product_ids)):
+            raise BusinessRuleError("No repita un producto dentro de la misma compra.")
         subtotal = Decimal("0.00")
         iva_total = Decimal("0.00")
         detail_rows: list[PurchaseDetail] = []
-        for item in data.detalles:
+        for item in sorted(data.detalles, key=lambda row: row.id_producto):
             product = self.db.scalar(select(Product).where(Product.id_producto == item.id_producto).with_for_update())
             if product is None or not product.activo:
                 raise BusinessRuleError(f"El producto {item.id_producto} no existe o está inactivo.")
@@ -187,8 +190,15 @@ class PurchaseService:
         if purchase.estado in {"COMPLETADA", "ANULADA"}:
             raise BusinessRuleError("La compra ya está completada o anulada.")
         details = {d.id_det_compra: d for d in self.repo.details(purchase_id, lock=True)}
+        item_ids = [item.id_det_compra for item in data.items]
+        if len(item_ids) != len(set(item_ids)):
+            raise BusinessRuleError("No repita el mismo detalle dentro de una recepción.")
         changes = []
-        for item in data.items:
+        ordered_items = sorted(
+            data.items,
+            key=lambda item: details[item.id_det_compra].id_producto if item.id_det_compra in details else -1,
+        )
+        for item in ordered_items:
             detail = details.get(item.id_det_compra)
             if detail is None:
                 raise BusinessRuleError("El detalle indicado no pertenece a esta compra.")
