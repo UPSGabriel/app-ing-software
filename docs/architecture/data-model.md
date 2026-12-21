@@ -6,56 +6,56 @@ El esquema se implementa en PostgreSQL y se versiona con Alembic. Las claves for
 
 ~~~mermaid
 erDiagram
-    ROLE ||--o{ USER : asigna
-    USER ||--o{ USER_SESSION : autentica
-    USER ||--o{ AUDIT_LOG : genera
-    CATEGORY ||--o{ PRODUCT : clasifica
-    SUPPLIER ||--o{ PURCHASE : abastece
-    USER ||--o{ PURCHASE : registra
-    PURCHASE ||--o{ PURCHASE_DETAIL : contiene
-    PRODUCT ||--o{ PURCHASE_DETAIL : compra
-    PRODUCT ||--o{ INVENTORY_LOT : agrupa
-    PRODUCT ||--o{ INVENTORY_MOVEMENT : registra
-    INVENTORY_LOT ||--o{ INVENTORY_MOVEMENT : afecta
-    USER ||--o{ INVENTORY_MOVEMENT : ejecuta
-    CUSTOMER ||--o{ SALE : compra
-    CASH_SHIFT ||--o{ SALE : procesa
-    USER ||--o{ SALE : atiende
-    SALE ||--o{ SALE_DETAIL : contiene
-    PRODUCT ||--o{ SALE_DETAIL : vendido
-    SALE ||--o{ PAYMENT : recibe
-    USER ||--o{ CASH_SHIFT : abre
-    CASH_SHIFT ||--o{ CASH_MOVEMENT : registra
-    USER ||--o{ CASH_MOVEMENT : ejecuta
-    PROMOTION ||--o{ PROMOTION_PRODUCT : aplica
-    PRODUCT ||--o{ PROMOTION_PRODUCT : participa
+    ROL ||--o{ USUARIO : asigna
+    USUARIO ||--o{ SESION_USUARIO : autentica
+    USUARIO ||--o{ AUDITORIA : genera
+    CATEGORIA ||--o{ PRODUCTO : clasifica
+    PROVEEDOR ||--o{ COMPRA : abastece
+    USUARIO ||--o{ COMPRA : registra
+    COMPRA ||--o{ DETALLE_COMPRA : contiene
+    PRODUCTO ||--o{ DETALLE_COMPRA : compra
+    PRODUCTO ||--o{ LOTE_INVENTARIO : agrupa
+    PRODUCTO ||--o{ MOVIMIENTO_INVENTARIO : registra
+    LOTE_INVENTARIO ||--o{ MOVIMIENTO_INVENTARIO : afecta
+    USUARIO ||--o{ MOVIMIENTO_INVENTARIO : ejecuta
+    CLIENTE ||--o{ VENTA : compra
+    CAJA_TURNO ||--o{ VENTA : procesa
+    USUARIO ||--o{ VENTA : atiende
+    VENTA ||--o{ DETALLE_VENTA : contiene
+    PRODUCTO ||--o{ DETALLE_VENTA : vendido
+    VENTA ||--o{ PAGO : recibe
+    USUARIO ||--o{ CAJA_TURNO : abre
+    CAJA_TURNO ||--o{ MOVIMIENTO_CAJA : registra
+    USUARIO ||--o{ MOVIMIENTO_CAJA : ejecuta
+    PROMOCION ||--o{ PROMOCION_PRODUCTOO : aplica
+    PRODUCTO ||--o{ PROMOCION_PRODUCTOO : participa
 
-    ROLE {
+    ROL {
         int id_rol PK
         string nombre UK
         json permisos_json
         bool activo
     }
-    USER {
+    USUARIO {
         int id_usuario PK
         int id_rol FK
         string username UK
         string password_hash
         bool activo
     }
-    USER_SESSION {
+    SESION_USUARIO {
         int id_sesion PK
         int id_usuario FK
         string jti UK
         datetime expira_en
         datetime revocada_en
     }
-    CATEGORY {
+    CATEGORIA {
         int id_categoria PK
         string nombre UK
         bool activo
     }
-    PRODUCT {
+    PRODUCTO {
         int id_producto PK
         int id_categoria FK
         string codigo_barras UK
@@ -64,12 +64,12 @@ erDiagram
         decimal stock_actual
         decimal stock_minimo
     }
-    SUPPLIER {
+    PROVEEDOR {
         int id_proveedor PK
         string ruc UK
         string razon_social
     }
-    PURCHASE {
+    COMPRA {
         int id_compra PK
         int id_proveedor FK
         int id_usuario FK
@@ -77,7 +77,7 @@ erDiagram
         decimal total
         string estado
     }
-    PURCHASE_DETAIL {
+    DETALLE_COMPRA {
         int id_det_compra PK
         int id_compra FK
         int id_producto FK
@@ -85,14 +85,14 @@ erDiagram
         decimal cant_recibida
         decimal costo_unit
     }
-    INVENTORY_LOT {
+    LOTE_INVENTARIO {
         int id_lote PK
         int id_producto FK
         string numero_lote
         date fecha_caducidad
         decimal cant_actual
     }
-    INVENTORY_MOVEMENT {
+    MOVIMIENTO_INVENTARIO {
         int id_mov_inv PK
         int id_producto FK
         int id_lote FK
@@ -100,24 +100,24 @@ erDiagram
         string tipo_mov
         decimal cantidad
     }
-    CUSTOMER {
+    CLIENTE {
         int id_cliente PK
         string identificacion UK
         string nombres_razon_social
     }
-    PROMOTION {
+    PROMOCION {
         int id_promocion PK
         string nombre
         string tipo
         date fecha_inicio
         date fecha_fin
     }
-    PROMOTION_PRODUCT {
+    PROMOCION_PRODUCTOO {
         int id_promocion PK, FK
         int id_producto PK, FK
         decimal cant_minima
     }
-    CASH_SHIFT {
+    CAJA_TURNO {
         int id_turno PK
         int id_usuario FK
         int numero_caja
@@ -125,7 +125,7 @@ erDiagram
         decimal efectivo_esperado
         string estado
     }
-    SALE {
+    VENTA {
         int id_venta PK
         int id_turno FK
         int id_usuario FK
@@ -134,7 +134,7 @@ erDiagram
         decimal total_pagar
         string estado
     }
-    SALE_DETAIL {
+    DETALLE_VENTA {
         int id_det_venta PK
         int id_venta FK
         int id_producto FK
@@ -142,21 +142,21 @@ erDiagram
         decimal precio_unit
         decimal costo_unit_snapshot
     }
-    PAYMENT {
+    PAGO {
         int id_pago PK
         int id_venta FK
         string medio_pago
         decimal monto
         decimal vuelto
     }
-    CASH_MOVEMENT {
+    MOVIMIENTO_CAJA {
         int id_mov_caja PK
         int id_turno FK
         int id_usuario FK
         string tipo_mov
         decimal monto
     }
-    AUDIT_LOG {
+    AUDITORIA {
         int id_auditoria PK
         int id_usuario FK
         string entidad
@@ -164,7 +164,7 @@ erDiagram
         json valor_anterior
         json valor_nuevo
     }
-    GENERAL_PARAMETER {
+    PARAMETRO_GENERAL {
         int id_parametro PK
         decimal tasa_iva
         decimal max_desc_cajero
@@ -181,8 +181,8 @@ erDiagram
 - Las ventas confirmadas, anuladas y canceladas conservan sus datos; los detalles no se eliminan.
 - Auditoría, pagos y movimientos de caja/inventario son de solo inserción.
 - Un turno de caja cerrado no se modifica.
-- Una sesión JWT se puede revocar individualmente mediante USER_SESSION.
+- Una sesión JWT se puede revocar individualmente mediante SESION_USUARIO.
 
 ## Extensiones respecto del modelo conceptual
 
-USER_SESSION implementa revocación y expiración de tokens. PROMOTION_PRODUCT representa la relación muchos-a-muchos entre promociones y productos. costo_unit_snapshot guarda el costo del producto al momento del cobro para que el margen histórico no cambie cuando varíe el costo de compra. GENERAL_PARAMETER conserva valores que el Administrador puede modificar sin recompilar el backend.
+SESION_USUARIO implementa revocación y expiración de tokens. PROMOCION_PRODUCTOO representa la relación muchos-a-muchos entre promociones y productos. costo_unit_snapshot guarda el costo del producto al momento del cobro para que el margen histórico no cambie cuando varíe el costo de compra. PARAMETRO_GENERAL conserva valores que el Administrador puede modificar sin recompilar el backend.
