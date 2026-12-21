@@ -2,17 +2,20 @@ $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $ProjectRoot
 
-docker compose exec api alembic upgrade head
+Write-Host "Aplicando migraciones de PostgreSQL..." -ForegroundColor Cyan
+docker compose exec -T api alembic upgrade head
 if ($LASTEXITCODE -ne 0) {
     throw "No se pudieron aplicar las migraciones antes de las pruebas."
 }
 
-docker compose exec api pytest -q
+Write-Host "Ejecutando pruebas automatizadas (caché deshabilitada)..." -ForegroundColor Cyan
+docker compose exec -T api pytest -q -p no:cacheprovider
 if ($LASTEXITCODE -ne 0) {
     throw "Fallaron las pruebas automatizadas."
 }
 
-docker compose exec api ruff check .
+Write-Host "Ejecutando análisis estático de Ruff (caché deshabilitada)..." -ForegroundColor Cyan
+docker compose exec -T api ruff check --no-cache .
 if ($LASTEXITCODE -ne 0) {
     throw "Ruff encontró problemas de calidad en el código."
 }
