@@ -15,6 +15,7 @@ from app.modules.customers.models import Customer
 from app.modules.inventory.models import InventoryLot, InventoryMovement
 from app.modules.inventory.schemas import InventoryLabelBatchCreate
 from app.modules.inventory.service import InventoryService
+from app.modules.sales.models import Payment, Sale
 from app.modules.sales.schemas import PaymentCreate, SaleConfirm, SaleCreate, SaleItemCreate, SaleSuspend
 from app.modules.sales.service import SalesService
 from app.modules.suppliers.models import Supplier
@@ -328,11 +329,11 @@ def test_sale_confirmation_failure_does_not_write_payment_or_consume_stock(db_se
 
     db.refresh(product)
     db.refresh(lot)
-    sale = service.get(draft["id_venta"])
+    sale = db.get(Sale, draft["id_venta"])
     shift = db.query(CashShift).filter_by(id_usuario=user.id_usuario).one()
-    assert sale["estado"] == "BORRADOR"
+    assert sale.estado == "BORRADOR"
     assert product.stock_actual == Decimal("0.000")
     assert lot.cant_actual == Decimal("0.000")
-    assert db.query(PaymentCreate.__class__).count() == 0 if False else True
+    assert db.query(Payment).filter_by(id_venta=draft["id_venta"]).count() == 0
     assert shift.efectivo_esperado == Decimal("10.00")
     assert db.query(InventoryMovement).filter_by(tipo_mov="SALIDA_VENTA").count() == 0
