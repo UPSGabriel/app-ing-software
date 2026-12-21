@@ -1,0 +1,70 @@
+name: SGM Backend CI
+
+on:
+  push:
+    branches: ["main", "feat/fastapi-backend"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: sgm_db
+          POSTGRES_USER: sgm
+          POSTGRES_PASSWORD: sgm_dev_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sgm -d sgm_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://sgm:sgm_dev_password@localhost:5432/sgm_db
+      SECRET_KEY: ci-only-secret-key-for-automated-tests-please-rotate
+      APP_ENV: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Apply database migrations
+        run: alembic upgrade head
+      - name: Ruff
+        run: ruff check .
+      - name: Pytest
+        run: pytest --cov=app --cov-report=term-missing
+      - name: Build Docker image
+        run: docker build --tag sgm-backend-ci .
+      - name: Docker runtime smoke test
+        run: |
+          trap 'docker logs sgm-api-smoke || true; docker rm -f sgm-api-smoke >/dev/null 2>&1 || true' EXIT
+          docker run -d --name sgm-api-smoke --network host \
+            -e DATABASE_URL="$DATABASE_URL" \
+            -e SECRET_KEY="$SECRET_KEY" \
+            -e APP_ENV=test \
+            -e TZ=America/Guayaquil \
+            sgm-backend-ci
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/api/v1/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "La API en Docker no respondió al health check."
+          exit 1
