@@ -1,0 +1,53 @@
+from getpass import getpass
+
+from sqlalchemy import select
+
+from app.core.security import hash_password
+from app.core.validators import validate_ecuadorian_cedula
+from app.db.session import SessionLocal
+from app.modules.configuration.models import Role, User
+
+ROLE_PERMISSIONS = {
+    "ADMINISTRADOR": ["*"],
+    "CAJERO": ["sales:read", "sales:write", "cash:read", "cash:write", "customers:read", "customers:write", "catalog:read"],
+    "BODEGUERO": ["inventory:read", "inventory:write", "suppliers:read", "suppliers:write", "purchases:read", "purchases:write", "catalog:read", "catalog:write"],
+    "CONTADOR": ["reports:read", "sales:read", "cash:read", "purchases:read", "inventory:read", "customers:read"],
+}
+
+
+def main() -> None:
+    db = SessionLocal()
+    try:
+        for name, permissions in ROLE_PERMISSIONS.items():
+            role = db.scalar(select(Role).where(Role.nombre == name))
+            if role is None:
+                db.add(Role(nombre=name, permisos_json={"permissions": permissions}, activo=True))
+            else:
+                role.permisos_json = {"permissions": permissions}
+                role.activo = True
+        db.commit()
+        admin_role = db.scalar(select(Role).where(Role.nombre == "ADMINISTRADOR"))
+        existing = db.scalar(select(User).where(User.id_rol == admin_role.id_rol))
+        if existing:
+            print(f"Ya existe un usuario administrador: {existing.username}")
+            return
+        cedula = input("Cédula del administrador (10 dígitos): ").strip()
+        if not validate_ecuadorian_cedula(cedula):
+            raise SystemExit("La cédula no es válida.")
+        nombres = input("Nombres completos: ").strip()
+        username = input("Nombre de usuario: ").strip().lower()
+        password = getpass("Contraseña (mínimo 8 caracteres): ")
+        confirm = getpass("Repita la contraseña: ")
+        if len(password) < 8 or password != confirm:
+            raise SystemExit("La contraseña no cumple el mínimo o no coincide.")
+        if db.scalar(select(User).where(User.username == username)) or db.scalar(select(User).where(User.cedula == cedula)):
+            raise SystemExit("El usuario o la cédula ya existen.")
+        db.add(User(id_rol=admin_role.id_rol, cedula=cedula, nombres=nombres, username=username, password_hash=hash_password(password), activo=True))
+        db.commit()
+        print("Administrador inicial creado correctamente.")
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    main()
