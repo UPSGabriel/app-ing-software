@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class InventoryAdjustmentCreate(BaseModel):
@@ -16,6 +16,27 @@ class InventoryAdjustmentCreate(BaseModel):
 
 class InventoryLabelCreate(BaseModel):
     copias: int = Field(default=1, ge=1, le=100)
+
+
+
+class InventoryLabelBatchCreate(BaseModel):
+    product_ids: list[int] | None = Field(default=None, max_length=200)
+    category_id: int | None = Field(default=None, gt=0)
+    purchase_id: int | None = Field(default=None, gt=0)
+    copies_per_product: int = Field(default=1, ge=1, le=100)
+
+    @model_validator(mode="after")
+    def require_one_selection_source(self):
+        selectors = (
+            bool(self.product_ids),
+            self.category_id is not None,
+            self.purchase_id is not None,
+        )
+        if sum(selectors) != 1:
+            raise ValueError("Seleccione productos, una categoría o una recepción de compra.")
+        if self.product_ids and len(self.product_ids) != len(set(self.product_ids)):
+            raise ValueError("No repita productos en la selección de etiquetas.")
+        return self
 
 
 class InventoryLabelRead(BaseModel):
