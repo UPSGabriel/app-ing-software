@@ -18,7 +18,7 @@ def _cell(value: Any) -> str:
 
 
 def _pdf_text(value: Any) -> str:
-    return escape(_cell(value)).replace("\\n", "<br/>")
+    return escape(_cell(value)).replace("\n", "<br/>")
 
 
 def export_rows(title: str, rows: list[dict], file_format: str, filename: str) -> Response:
