@@ -38,6 +38,8 @@ class PromotionService:
             product = self.db.get(Product, item.id_producto)
             if product is None or not product.activo:
                 raise BusinessRuleError(f"El producto {item.id_producto} no existe o está inactivo.")
+            if data.tipo in {"2X1", "3X2"} and product.unidad_medida != "unidad":
+                raise BusinessRuleError("Las promociones 2X1 y 3X2 solo se permiten para productos por unidad.")
         promotion = Promotion(
             nombre=data.nombre.strip(),
             tipo=data.tipo,
@@ -173,23 +175,27 @@ class SalesService:
         )
         self.db.add(sale)
         self.db.flush()
+        aggregated_items: dict[int, Decimal] = {}
         for item in data.items:
-            product = self.db.scalar(select(Product).where(Product.id_producto == item.id_producto).with_for_update())
+            aggregated_items[item.id_producto] = aggregated_items.get(item.id_producto, Decimal("0")) + item.cantidad
+        for product_id, requested_quantity in aggregated_items.items():
+            product = self.db.scalar(select(Product).where(Product.id_producto == product_id).with_for_update())
             if product is None or not product.activo:
-                raise BusinessRuleError(f"El producto {item.id_producto} no existe o está inactivo.")
-            if product.stock_actual < item.cantidad:
+                raise BusinessRuleError(f"El producto {product_id} no existe o está inactivo.")
+            if product.stock_actual < requested_quantity:
                 raise BusinessRuleError(f"Stock insuficiente para {product.nombre}: quedan {product.stock_actual}.")
             self.db.add(SaleDetail(
                 id_venta=sale.id_venta,
                 id_producto=product.id_producto,
-                cantidad=quantity(item.cantidad),
+                cantidad=quantity(requested_quantity),
                 precio_unit=product.precio_venta,
                 descuento=Decimal("0.00"),
-                subtotal=money(item.cantidad * product.precio_venta),
+                subtotal=money(requested_quantity * product.precio_venta),
                 tarifa_iva=product.tarifa_iva,
             ))
         self.db.flush()
         self._calculate_totals(sale, data.descuento_manual_pct)
+        record_audit(db=self.db, user_id=user_id, entity="VENTA", action="CREAR_BORRADOR", new_value={"id_venta": sale.id_venta, "total": str(sale.total_pagar)})
         if authorized:
             record_audit(db=self.db, user_id=user_id, entity="VENTA", action="DESCUENTO_AUTORIZADO", new_value={"id_venta": sale.id_venta, "porcentaje": str(data.descuento_manual_pct), "autorizado_por": data.admin_username})
         self.db.commit()
@@ -213,6 +219,7 @@ class SalesService:
             raise BusinessRuleError("Solo se puede suspender un borrador propio.")
         sale.estado = "EN_ESPERA"
         sale.nota_espera = data.nota
+        record_audit(db=self.db, user_id=user_id, entity="VENTA", action="SUSPENDER", new_value={"id_venta": sale.id_venta, "nota": data.nota})
         self.db.commit()
         self.db.refresh(sale)
         return self._serialize(sale)
@@ -224,6 +231,7 @@ class SalesService:
         if sale.id_usuario != user_id or sale.estado != "EN_ESPERA":
             raise BusinessRuleError("La venta no está en espera o no pertenece al usuario.")
         sale.estado = "BORRADOR"
+        record_audit(db=self.db, user_id=user_id, entity="VENTA", action="RECUPERAR", new_value={"id_venta": sale.id_venta})
         self.db.commit()
         self.db.refresh(sale)
         return self._serialize(sale)
@@ -271,14 +279,25 @@ class SalesService:
                 promo_discounts[detail.id_det_venta] = max(promo_discounts[detail.id_det_venta], discount)
 
         gross_total = sum((d.cantidad * d.precio_unit for d in details), Decimal("0"))
-        manual_discount_total = money(gross_total * manual_pct / Decimal("100"))
+        promo_total = sum((min(money(d.cantidad * d.precio_unit), promo_discounts[d.id_det_venta]) for d in details), Decimal("0.00"))
+        discountable_total = max(Decimal("0.00"), gross_total - promo_total)
+        manual_discount_total = money(discountable_total * manual_pct / Decimal("100"))
+        remaining_manual = manual_discount_total
         subtotal_0 = Decimal("0.00")
         subtotal_taxed = Decimal("0.00")
         iva_total = Decimal("0.00")
-        for detail in details:
-            gross = detail.cantidad * detail.precio_unit
-            manual_share = money(manual_discount_total * gross / gross_total) if gross_total else Decimal("0.00")
-            discount = min(money(gross), money(promo_discounts[detail.id_det_venta] + manual_share))
+        for index, detail in enumerate(details):
+            gross = money(detail.cantidad * detail.precio_unit)
+            promo_discount = min(gross, money(promo_discounts[detail.id_det_venta]))
+            promo_net = gross - promo_discount
+            if index == len(details) - 1:
+                manual_share = min(promo_net, remaining_manual)
+            elif discountable_total > 0:
+                manual_share = min(promo_net, money(manual_discount_total * promo_net / discountable_total))
+            else:
+                manual_share = Decimal("0.00")
+            remaining_manual = max(Decimal("0.00"), remaining_manual - manual_share)
+            discount = money(promo_discount + manual_share)
             net = money(gross - discount)
             detail.descuento = discount
             detail.subtotal = net
@@ -291,7 +310,7 @@ class SalesService:
         sale.subtotal_iva = money(subtotal_taxed)
         sale.total_iva = money(iva_total)
         sale.total_pagar = money(subtotal_0 + subtotal_taxed + iva_total)
-        sale.descuento_manual = manual_discount_total
+        sale.descuento_manual = money(manual_discount_total - remaining_manual)
 
     def _consume_stock(self, sale: Sale, user_id: int) -> None:
         details = self.repo.details(sale.id_venta)

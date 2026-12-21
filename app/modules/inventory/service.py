@@ -107,6 +107,7 @@ class InventoryService:
             ))
         else:
             remaining = amount
+            running_stock = before
             lots = list(self.db.scalars(
                 select(InventoryLot)
                 .where(InventoryLot.id_producto == product.id_producto, InventoryLot.cant_actual > 0)
@@ -117,16 +118,18 @@ class InventoryService:
                 if remaining <= 0:
                     break
                 taken = min(lot.cant_actual, remaining)
+                stock_before_movement = running_stock
                 lot.cant_actual = quantity(lot.cant_actual - taken)
+                running_stock = quantity(running_stock - taken)
                 remaining = quantity(remaining - taken)
                 self.db.add(InventoryMovement(
                     id_producto=product.id_producto, id_lote=lot.id_lote, id_usuario=actor_id,
-                    tipo_mov="AJUSTE_SALIDA", cantidad=taken, stock_anterior=before,
-                    stock_nuevo=quantity(before - (amount - remaining)), motivo=data.motivo,
+                    tipo_mov="AJUSTE_SALIDA", cantidad=taken,
+                    stock_anterior=stock_before_movement, stock_nuevo=running_stock, motivo=data.motivo,
                 ))
             if remaining > 0:
                 raise BusinessRuleError("Los lotes disponibles no coinciden con el stock del producto.")
-            product.stock_actual = quantity(before - amount)
+            product.stock_actual = running_stock
         record_audit(db=self.db, user_id=actor_id, entity="INVENTARIO", action="AJUSTE", old_value={"id_producto": product.id_producto, "stock": str(before)}, new_value={"tipo": data.tipo, "cantidad": str(amount), "stock": str(product.stock_actual)}, reason=data.motivo)
         self.db.commit()
         self.db.refresh(product)

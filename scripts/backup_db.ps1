@@ -17,6 +17,11 @@ $User = if ($Values["POSTGRES_USER"]) { $Values["POSTGRES_USER"] } else { "sgm" 
 $BackupDirectory = Join-Path $ProjectRoot "backups"
 New-Item -ItemType Directory -Force -Path $BackupDirectory | Out-Null
 
+docker compose up -d db
+if ($LASTEXITCODE -ne 0) {
+    throw "No se pudo iniciar PostgreSQL para realizar el respaldo."
+}
+
 $Timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
 $FileName = "sgm_$Timestamp.dump"
 $ContainerPath = "/tmp/$FileName"

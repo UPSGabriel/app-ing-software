@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit
 from app.core.exceptions import BusinessRuleError, ResourceNotFoundError
 from app.core.security import hash_password
-from app.core.validators import validate_ecuadorian_cedula
+from app.core.validators import validate_ecuadorian_cedula, validate_ecuadorian_ruc
 from app.modules.configuration.models import GeneralParameter, User
 from app.modules.configuration.repository import ParameterRepository, RoleRepository, UserRepository
 from app.modules.configuration.schemas import GeneralParameterUpdate, UserCreate, UserUpdate
@@ -83,6 +83,8 @@ class ConfigurationService:
         return item
 
     def update_parameters(self, data: GeneralParameterUpdate, actor_id: int) -> GeneralParameter:
+        if data.ruc_local and not validate_ecuadorian_ruc(data.ruc_local):
+            raise BusinessRuleError("El RUC del local no es válido.")
         item = self.get_parameters()
         old = {key: str(getattr(item, key)) for key in data.model_fields}
         for key, value in data.model_dump().items():
