@@ -3,6 +3,8 @@ from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
+
+from app.core.exceptions import BusinessRuleError
 from sqlalchemy.orm import Session
 
 from app.modules.configuration.models import AuditLog, User
@@ -34,7 +36,6 @@ class AuditService:
         limit: int = 100,
     ) -> list[dict]:
         if start_date and end_date and end_date < start_date:
-            from app.core.exceptions import BusinessRuleError
             raise BusinessRuleError("La fecha final no puede ser anterior a la inicial.")
 
         statement = (
