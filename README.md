@@ -50,7 +50,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\start.ps1
 ~~~
 
-El script crea .env con secretos locales aleatorios si no existe, construye PostgreSQL y FastAPI, aplica migraciones y prepara el Administrador inicial.
+El script crea .env si no existe y reemplaza secretos vacíos o de ejemplo por valores aleatorios, construye PostgreSQL y FastAPI, aplica migraciones y prepara el Administrador inicial. El contenedor de la API se ejecuta con un usuario no privilegiado.
 
 - Swagger local: http://localhost:8000/docs
 - ReDoc local: http://localhost:8000/redoc
