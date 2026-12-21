@@ -17,3 +17,13 @@ def test_pdf_export_returns_pdf_bytes() -> None:
     response = export_rows("Test", [{"nombre": "Producto", "total": "1.25"}], "pdf", "test")
     assert response.media_type == "application/pdf"
     assert response.body.startswith(b"%PDF")
+
+def test_pdf_export_escapes_xml_characters_and_accepts_line_breaks() -> None:
+    response = export_rows(
+        "Productos & precios",
+        [{"nombre": "A < B\nC", "total": "1.25"}],
+        "pdf",
+        "test",
+    )
+    assert response.media_type == "application/pdf"
+    assert response.body.startswith(b"%PDF")
