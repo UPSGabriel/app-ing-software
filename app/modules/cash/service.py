@@ -47,7 +47,7 @@ class CashService:
             return shift
         except IntegrityError as exc:
             self.db.rollback()
-            raise BusinessRuleError("La caja ya fue abierta por otra operación concurrente.") from exc
+            raise BusinessRuleError("La caja o el usuario ya tiene un turno abierto por otra operación concurrente.") from exc
 
     def current_shift(self, user_id: int) -> CashShift:
         shift = self.repo.open_for_user(user_id)
@@ -118,8 +118,9 @@ class CashService:
         card_difference = money(data.tarjeta_contada - card_expected)
         transfer_difference = money(data.transferencia_contada - transfer_expected)
         total_difference = money(cash_difference + card_difference + transfer_difference)
-        if total_difference != 0 and not (data.observacion and data.observacion.strip()):
-            raise BusinessRuleError("Debe ingresar una observación cuando existe diferencia en el arqueo.")
+        has_channel_difference = any(value != 0 for value in (cash_difference, card_difference, transfer_difference))
+        if has_channel_difference and not (data.observacion and data.observacion.strip()):
+            raise BusinessRuleError("Debe ingresar una observación cuando existe diferencia en cualquiera de los medios de pago.")
 
         shift.fecha_cierre = datetime.now(timezone.utc)
         shift.efectivo_contado = cash_count

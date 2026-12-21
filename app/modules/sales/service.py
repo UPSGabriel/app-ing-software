@@ -325,6 +325,7 @@ class SalesService:
             products[product_id] = product
         for detail in details:
             product = products[detail.id_producto]
+            detail.costo_unit_snapshot = product.costo_unit
             remaining = detail.cantidad
             running_stock = product.stock_actual
             lots = list(self.db.scalars(
