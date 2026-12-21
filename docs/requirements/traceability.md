@@ -55,7 +55,7 @@ La matriz distingue entre código existente y evidencia de aceptación. Los requ
 | RNF-16 | Dependencias de código abierto | Adjuntar inventario y licencias de dependencias a la entrega |
 | RNF-17 | Transacciones ACID, health checks y reinicio de contenedores | La disponibilidad objetivo del 99,5% requiere monitoreo en el local; no se presume demostrada |
 | RNF-18 | Argon2, bloqueo tras cinco intentos fallidos durante diez minutos, JWT revocable y cierre administrativo por inactividad | Pruebas de seguridad y configuración HTTPS/firewall |
-| RNF-19 | Auditoría de anulaciones, ajustes, cambios de precio y descuentos autorizados; tablas críticas append-only | Probar triggers directamente en PostgreSQL |
+| RNF-19 | Auditoría de anulaciones, ajustes, cambios de precio y descuentos autorizados; tablas críticas append-only y consulta administrativa filtrable | Probar triggers y consulta directamente en PostgreSQL |
 | RNF-20 | IVA, máximo de descuento, alertas y datos de ticket configurables sin recompilar | Probar cambios desde el endpoint de parámetros |
 | RNF-21 | Manuales de Administrador, Cajero y Bodeguero, guía de instalación y hoja propuesta de atajos | Capturas y atajos deben validarse con el frontend definitivo |
 
