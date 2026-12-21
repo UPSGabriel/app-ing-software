@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit
 from app.core.exceptions import BusinessRuleError, ResourceNotFoundError
+from app.core.quantities import validate_quantity_for_unit
 from app.modules.catalog.models import Category, Product
 from app.modules.catalog.repository import CategoryRepository, ProductRepository
 from app.modules.catalog.schemas import CategoryCreate, CategoryUpdate, ProductCreate, ProductUpdate
@@ -76,6 +77,7 @@ class CatalogService:
         if category is None or not category.activo:
             raise BusinessRuleError("La categoría indicada no existe o está inactiva.")
         self._validate_vat(data.tarifa_iva)
+        validate_quantity_for_unit(data.stock_minimo, data.unidad_medida, "stock mínimo")
         product = Product(**data.model_dump(exclude={"codigo_barras", "nombre"}), codigo_barras=barcode, nombre=data.nombre.strip())
         try:
             result = self.products.add(product)
@@ -105,6 +107,12 @@ class CatalogService:
                 raise BusinessRuleError("La categoría indicada no existe o está inactiva.")
         if "tarifa_iva" in values and values["tarifa_iva"] is not None:
             self._validate_vat(values["tarifa_iva"])
+        unit = values.get("unidad_medida") or product.unidad_medida
+        minimum_stock = values.get("stock_minimo")
+        if minimum_stock is None:
+            minimum_stock = product.stock_minimo
+        validate_quantity_for_unit(minimum_stock, unit, "stock mínimo")
+        validate_quantity_for_unit(product.stock_actual, unit, "stock actual")
         if values.get("nombre"):
             values["nombre"] = values["nombre"].strip()
         for key, value in values.items():

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit
 from app.core.exceptions import BusinessRuleError, ResourceNotFoundError
 from app.core.money import money, quantity
+from app.core.quantities import validate_quantity_for_unit
 from app.modules.catalog.models import Product
 from app.modules.configuration.models import GeneralParameter
 from app.modules.inventory.models import InventoryLot, InventoryMovement
@@ -87,6 +88,7 @@ class InventoryService:
         if product is None or not product.activo:
             raise ResourceNotFoundError("Producto no encontrado o inactivo.")
         amount = quantity(data.cantidad)
+        validate_quantity_for_unit(amount, product.unidad_medida)
         before = product.stock_actual
         if data.tipo == "SALIDA" and before < amount:
             raise BusinessRuleError("El ajuste dejaría el inventario por debajo de cero.")

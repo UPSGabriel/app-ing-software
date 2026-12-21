@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit
 from app.core.exceptions import BusinessRuleError, ResourceNotFoundError
 from app.core.money import money, quantity
+from app.core.quantities import validate_quantity_for_unit
 from app.core.security import verify_password
 from app.modules.cash.models import CashMovement, CashShift
 from app.modules.catalog.models import Product
@@ -182,6 +183,7 @@ class SalesService:
             product = self.db.scalar(select(Product).where(Product.id_producto == product_id).with_for_update())
             if product is None or not product.activo:
                 raise BusinessRuleError(f"El producto {product_id} no existe o está inactivo.")
+            validate_quantity_for_unit(requested_quantity, product.unidad_medida)
             if product.stock_actual < requested_quantity:
                 raise BusinessRuleError(f"Stock insuficiente para {product.nombre}: quedan {product.stock_actual}.")
             self.db.add(SaleDetail(

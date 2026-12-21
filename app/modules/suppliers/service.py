@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit
 from app.core.exceptions import BusinessRuleError, ResourceNotFoundError
 from app.core.money import money, quantity, unit_cost
+from app.core.quantities import validate_quantity_for_unit
 from app.core.validators import validate_ecuadorian_ruc
 from app.modules.catalog.models import Product
 from app.modules.inventory.models import InventoryLot, InventoryMovement
@@ -142,7 +143,9 @@ class PurchaseService:
             product = self.db.scalar(select(Product).where(Product.id_producto == item.id_producto).with_for_update())
             if product is None or not product.activo:
                 raise BusinessRuleError(f"El producto {item.id_producto} no existe o está inactivo.")
-            line_base = money(item.cant_pedida * item.costo_unit - item.descuento)
+            validate_quantity_for_unit(item.cant_pedida, product.unidad_medida, "cantidad pedida")
+            cost = unit_cost(item.costo_unit)
+            line_base = money(item.cant_pedida * cost - item.descuento)
             if line_base < 0:
                 raise BusinessRuleError("El descuento no puede superar el valor de la línea.")
             line_vat = money(line_base * product.tarifa_iva / Decimal("100"))
@@ -152,7 +155,7 @@ class PurchaseService:
                 id_producto=product.id_producto,
                 cant_pedida=quantity(item.cant_pedida),
                 cant_recibida=Decimal("0.000"),
-                costo_unit=unit_cost(item.costo_unit),
+                costo_unit=cost,
                 descuento=money(item.descuento),
                 subtotal=line_base,
             ))
@@ -196,6 +199,7 @@ class PurchaseService:
             product = self.db.scalar(select(Product).where(Product.id_producto == detail.id_producto).with_for_update())
             if product is None:
                 raise ResourceNotFoundError("Producto asociado a la compra no encontrado.")
+            validate_quantity_for_unit(received, product.unidad_medida, "cantidad recibida")
             if product.es_perecible and item.fecha_caducidad is None:
                 raise BusinessRuleError(f"El producto perecible {product.nombre} requiere fecha de caducidad.")
             if item.fecha_caducidad and item.fecha_caducidad < date.today():
