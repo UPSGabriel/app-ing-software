@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit
@@ -41,12 +42,16 @@ class CustomerService:
             correo=str(data.correo) if data.correo else None,
             consumidor_final=False,
         )
-        self.db.add(customer)
-        self.db.flush()
-        record_audit(db=self.db, user_id=actor_id, entity="CLIENTE", action="CREAR", new_value={"id_cliente": customer.id_cliente, "identificacion": customer.identificacion})
-        self.db.commit()
-        self.db.refresh(customer)
-        return customer
+        try:
+            self.db.add(customer)
+            self.db.flush()
+            record_audit(db=self.db, user_id=actor_id, entity="CLIENTE", action="CREAR", new_value={"id_cliente": customer.id_cliente, "identificacion": customer.identificacion})
+            self.db.commit()
+            self.db.refresh(customer)
+            return customer
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise BusinessRuleError("La identificación ya fue registrada por otra operación.") from exc
 
     def update(self, customer_id: int, data: CustomerUpdate, actor_id: int) -> Customer:
         customer = self.repo.get(customer_id)
