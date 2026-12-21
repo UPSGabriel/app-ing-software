@@ -27,7 +27,7 @@ def logout(token: Annotated[str, Depends(oauth2_scheme)], db: DbSession):
 
 
 @router.get("/auth/me", summary="Consultar sesión actual")
-def current_session(user=Depends(get_current_user), db: DbSession = Depends(get_db)):
+def current_session(user=Depends(get_current_user), db: DbSession):
     role = db.get(Role, user.id_rol)
     return {"id_usuario": user.id_usuario, "nombres": user.nombres, "username": user.username, "rol": role.nombre}
 
