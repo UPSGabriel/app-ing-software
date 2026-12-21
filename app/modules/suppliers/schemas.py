@@ -92,3 +92,7 @@ class ReceiveItem(BaseModel):
 
 class ReceivePurchase(BaseModel):
     items: list[ReceiveItem] = Field(min_length=1)
+
+
+class PurchaseCancel(BaseModel):
+    motivo: str = Field(min_length=5, max_length=250)
