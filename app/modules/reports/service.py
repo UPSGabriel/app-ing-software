@@ -19,12 +19,7 @@ class ReportService:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def inventory(
-        self,
-        category_id: int | None = None,
-        supplier_id: int | None = None,
-        status: str = "TODOS",
-    ) -> list[dict]:
+    def inventory(self, category_id: int | None = None, supplier_id: int | None = None, status: str = "TODOS") -> list[dict]:
         statement = (
             select(Product, Category.nombre.label("categoria"))
             .join(Category, Category.id_categoria == Product.id_categoria)
@@ -75,14 +70,7 @@ class ReportService:
             })
         return rows
 
-    def sales(
-        self,
-        start_date: date,
-        end_date: date,
-        category_id: int | None = None,
-        product_id: int | None = None,
-        user_id: int | None = None,
-    ) -> list[dict]:
+    def sales(self, start_date: date, end_date: date, category_id: int | None = None, product_id: int | None = None, user_id: int | None = None) -> list[dict]:
         if end_date < start_date:
             raise BusinessRuleError("La fecha final no puede ser anterior a la inicial.")
         statement = (
@@ -162,14 +150,7 @@ class ReportService:
             "comprobantes": [{"ticket": s.num_secuencial, "fecha_hora": s.fecha_hora, "total": s.total_pagar, "estado": s.estado} for s in sales],
         }
 
-    def frequent_customers(
-        self,
-        start_date: date,
-        end_date: date,
-        limit: int = 20,
-        category_id: int | None = None,
-        order_by: str = "COMPRAS",
-    ) -> list[dict]:
+    def frequent_customers(self, start_date: date, end_date: date, limit: int = 20, category_id: int | None = None, order_by: str = "COMPRAS") -> list[dict]:
         if end_date < start_date:
             raise BusinessRuleError("La fecha final no puede ser anterior a la inicial.")
         statement = (
@@ -204,11 +185,31 @@ class ReportService:
         else:
             statement = statement.order_by(func.count(func.distinct(Sale.id_venta)).desc())
         rows = self.db.execute(statement.limit(limit)).all()
-        return [{
-            "id_cliente": row.id_cliente,
-            "identificacion": row.identificacion,
-            "cliente": row.nombres_razon_social,
-            "numero_compras": row.numero_compras,
-            "gasto_acumulado": money(row.gasto_acumulado or 0),
-            "ticket_promedio": money(row.ticket_promedio or 0),
-        } for row in rows]
+        result = []
+        for row in rows:
+            preferred_category = self.db.scalar(
+                select(Category.nombre)
+                .select_from(SaleDetail)
+                .join(Product, Product.id_producto == SaleDetail.id_producto)
+                .join(Sale, Sale.id_venta == SaleDetail.id_venta)
+                .join(Category, Category.id_categoria == Product.id_categoria)
+                .where(
+                    Sale.id_cliente == row.id_cliente,
+                    Sale.estado == "CONFIRMADA",
+                    Sale.fecha_hora >= datetime.combine(start_date, time.min),
+                    Sale.fecha_hora <= datetime.combine(end_date, time.max),
+                )
+                .group_by(Category.id_categoria, Category.nombre)
+                .order_by(func.sum(SaleDetail.cantidad).desc())
+                .limit(1)
+            )
+            result.append({
+                "id_cliente": row.id_cliente,
+                "identificacion": row.identificacion,
+                "cliente": row.nombres_razon_social,
+                "numero_compras": row.numero_compras,
+                "gasto_acumulado": money(row.gasto_acumulado or 0),
+                "ticket_promedio": money(row.ticket_promedio or 0),
+                "categoria_preferida": preferred_category,
+            })
+        return result

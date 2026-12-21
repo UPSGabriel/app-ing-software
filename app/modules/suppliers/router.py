@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
@@ -27,9 +28,18 @@ def update_supplier(supplier_id: int, payload: SupplierUpdate, db: DbSession, ac
     return SupplierService(db).update(supplier_id, payload, actor.id_usuario)
 
 
-@router.get("/purchases", response_model=list[PurchaseRead], summary="Consultar historial de compras")
-def list_purchases(db: DbSession, _: Annotated[object, Depends(require_permissions("purchases:read"))], supplier_id: int | None = None, offset: int = Query(default=0, ge=0), limit: int = Query(default=100, ge=1, le=200)):
-    return PurchaseService(db).list(supplier_id, offset, limit)
+@router.get("/purchases", response_model=list[PurchaseRead], summary="Consultar historial de compras con filtros")
+def list_purchases(
+    db: DbSession,
+    _: Annotated[object, Depends(require_permissions("purchases:read"))],
+    supplier_id: int | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    product_id: int | None = None,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=200),
+):
+    return PurchaseService(db).list(supplier_id, start_date, end_date, product_id, offset, limit)
 
 
 @router.get("/purchases/{purchase_id}", response_model=PurchaseRead, summary="Consultar detalle de compra")

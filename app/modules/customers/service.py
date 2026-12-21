@@ -1,3 +1,4 @@
+from datetime import datetime, time
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -6,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit
 from app.core.exceptions import BusinessRuleError, ResourceNotFoundError
 from app.core.validators import validate_ecuadorian_cedula, validate_ecuadorian_ruc
+from app.modules.catalog.models import Category, Product
 from app.modules.customers.models import Customer
 from app.modules.customers.repository import CustomerRepository
 from app.modules.customers.schemas import CustomerCreate, CustomerUpdate
@@ -83,17 +85,28 @@ class CustomerService:
             .order_by(func.sum(SaleDetail.cantidad).desc())
             .limit(10)
         ).all()
-        from app.modules.catalog.models import Product
         popular_products = []
         for product_id, amount in popular:
             product = self.db.get(Product, product_id)
             if product:
                 popular_products.append({"id_producto": product_id, "nombre": product.nombre, "cantidad": amount})
+        preferred_category = self.db.scalar(
+            select(Category.nombre)
+            .select_from(SaleDetail)
+            .join(Product, Product.id_producto == SaleDetail.id_producto)
+            .join(Sale, Sale.id_venta == SaleDetail.id_venta)
+            .join(Category, Category.id_categoria == Product.id_categoria)
+            .where(Sale.id_cliente == customer_id, Sale.estado == "CONFIRMADA")
+            .group_by(Category.id_categoria, Category.nombre)
+            .order_by(func.sum(SaleDetail.cantidad).desc())
+            .limit(1)
+        )
         return {
             "id_cliente": customer.id_cliente,
             "nombre_cliente": customer.nombres_razon_social,
             "numero_compras": len(sales),
             "gasto_acumulado": spent,
+            "categoria_preferida": preferred_category,
             "productos_frecuentes": popular_products,
             "ventas": [{"id_venta": s.id_venta, "ticket": s.num_secuencial, "fecha_hora": s.fecha_hora, "total": s.total_pagar} for s in sales],
         }

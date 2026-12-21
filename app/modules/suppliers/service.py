@@ -1,6 +1,7 @@
+from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -70,8 +71,10 @@ class PurchaseService:
                 .join(Purchase, Purchase.id_compra == PurchaseDetail.id_compra)
                 .where(
                     PurchaseDetail.id_producto == detail.id_producto,
-                    Purchase.id_proveedor == purchase.id_proveedor,
-                    Purchase.fecha_compra < purchase.fecha_compra,
+                    or_(
+                        Purchase.fecha_compra < purchase.fecha_compra,
+                        and_(Purchase.fecha_compra == purchase.fecha_compra, Purchase.id_compra < purchase.id_compra),
+                    ),
                 )
                 .order_by(Purchase.fecha_compra.desc(), Purchase.id_compra.desc())
                 .limit(1)
@@ -102,8 +105,19 @@ class PurchaseService:
             "detalles": result_details,
         }
 
-    def list(self, supplier_id: int | None = None, offset: int = 0, limit: int = 100) -> list[dict]:
-        return [self._serialize(p) for p in self.repo.list(supplier_id, offset, limit)]
+    def list(
+        self,
+        supplier_id: int | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        product_id: int | None = None,
+        offset: int = 0,
+        limit: int = 100,
+    ) -> list[dict]:
+        if start_date and end_date and end_date < start_date:
+            raise BusinessRuleError("La fecha final no puede ser anterior a la inicial.")
+        purchases = self.repo.list(supplier_id, start_date, end_date, product_id, offset, limit)
+        return [self._serialize(p) for p in purchases]
 
     def get(self, purchase_id: int) -> dict:
         purchase = self.repo.get(purchase_id)

@@ -33,5 +33,6 @@ class CustomerHistoryRead(BaseModel):
     nombre_cliente: str
     numero_compras: int
     gasto_acumulado: Decimal
+    categoria_preferida: str | None
     productos_frecuentes: list[dict]
     ventas: list[dict]

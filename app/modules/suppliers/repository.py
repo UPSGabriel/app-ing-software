@@ -1,3 +1,5 @@
+from datetime import date
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -35,8 +37,23 @@ class PurchaseRepository:
             statement = statement.with_for_update()
         return list(self.db.scalars(statement))
 
-    def list(self, supplier_id: int | None = None, offset: int = 0, limit: int = 100) -> list[Purchase]:
+    def list(
+        self,
+        supplier_id: int | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        product_id: int | None = None,
+        offset: int = 0,
+        limit: int = 100,
+    ) -> list[Purchase]:
         statement = select(Purchase).order_by(Purchase.fecha_compra.desc(), Purchase.id_compra.desc())
         if supplier_id:
             statement = statement.where(Purchase.id_proveedor == supplier_id)
+        if start_date:
+            statement = statement.where(Purchase.fecha_compra >= start_date)
+        if end_date:
+            statement = statement.where(Purchase.fecha_compra <= end_date)
+        if product_id:
+            matching_purchases = select(PurchaseDetail.id_compra).where(PurchaseDetail.id_producto == product_id)
+            statement = statement.where(Purchase.id_compra.in_(matching_purchases))
         return list(self.db.scalars(statement.offset(offset).limit(limit)))
