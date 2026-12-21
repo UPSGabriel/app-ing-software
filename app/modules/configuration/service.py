@@ -54,18 +54,19 @@ class ConfigurationService:
             raise ResourceNotFoundError("Usuario no encontrado.")
         old = {"nombres": user.nombres, "id_rol": user.id_rol, "activo": user.activo}
         values = data.model_dump(exclude_unset=True)
-        if "id_rol" in values:
+        if values.get("id_rol") is not None:
             role = self.roles.get(values["id_rol"])
             if role is None or not role.activo:
                 raise BusinessRuleError("El rol seleccionado no existe o está inactivo.")
-        if "password" in values:
-            user.password_hash = hash_password(values.pop("password"))
+        new_password = values.pop("password", None)
+        if new_password:
+            user.password_hash = hash_password(new_password)
             user.intentos_fallidos = 0
             user.bloqueado_hasta = None
         for key, value in values.items():
             if value is not None:
                 setattr(user, key, value)
-        record_audit(db=self.db, user_id=actor_id, entity="USUARIO", action="ACTUALIZAR", old_value=old, new_value={"nombres": user.nombres, "id_rol": user.id_rol, "activo": user.activo})
+        record_audit(db=self.db, user_id=actor_id, entity="USUARIO", action="ACTUALIZAR", old_value=old, new_value={"nombres": user.nombres, "id_rol": user.id_rol, "activo": user.activo, "password_actualizada": bool(new_password)})
         self.db.commit()
         self.db.refresh(user)
         return user
@@ -83,13 +84,16 @@ class ConfigurationService:
         return item
 
     def update_parameters(self, data: GeneralParameterUpdate, actor_id: int) -> GeneralParameter:
-        if data.ruc_local and not validate_ecuadorian_ruc(data.ruc_local):
+        values = data.model_dump(exclude_unset=True)
+        if values.get("ruc_local") and not validate_ecuadorian_ruc(values["ruc_local"]):
             raise BusinessRuleError("El RUC del local no es válido.")
         item = self.get_parameters()
-        old = {key: str(getattr(item, key)) for key in data.model_fields}
-        for key, value in data.model_dump().items():
-            setattr(item, key, value)
-        record_audit(db=self.db, user_id=actor_id, entity="PARAMETRO_GENERAL", action="ACTUALIZAR", old_value=old, new_value=data.model_dump())
+        old = {key: str(getattr(item, key)) for key in values}
+        for key, value in values.items():
+            if value is not None:
+                setattr(item, key, value)
+        new = {key: str(getattr(item, key)) for key in values}
+        record_audit(db=self.db, user_id=actor_id, entity="PARAMETRO_GENERAL", action="ACTUALIZAR", old_value=old, new_value=new)
         self.db.commit()
         self.db.refresh(item)
         return item

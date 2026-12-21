@@ -17,9 +17,15 @@ class AuthenticationService:
         self.db = db
 
     def login(self, username: str, password: str) -> TokenRead:
-        user = self.db.scalar(select(User).where(User.username == username.strip().lower()))
+        user = self.db.scalar(
+            select(User).where(User.username == username.strip().lower()).with_for_update()
+        )
         now = datetime.now(timezone.utc)
-        invalid = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Usuario o contraseña incorrectos.", headers={"WWW-Authenticate": "Bearer"})
+        invalid = HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Usuario o contraseña incorrectos.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
         if user is None or not user.activo:
             raise invalid
         if user.bloqueado_hasta is not None:
