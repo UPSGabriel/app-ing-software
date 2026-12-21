@@ -2,19 +2,17 @@ import json
 from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
-
-from app.core.exceptions import BusinessRuleError
 from sqlalchemy.orm import Session
 
-from app.modules.configuration.models import AuditLog, User
+from app.core.exceptions import BusinessRuleError
+from app.modules.configuration.repository import AuditRepository
 
 LOCAL_TIMEZONE = ZoneInfo("America/Guayaquil")
 
 
 class AuditService:
     def __init__(self, db: Session) -> None:
-        self.db = db
+        self.repo = AuditRepository(db)
 
     @staticmethod
     def _decode(value: str | None):
@@ -38,31 +36,9 @@ class AuditService:
         if start_date and end_date and end_date < start_date:
             raise BusinessRuleError("La fecha final no puede ser anterior a la inicial.")
 
-        statement = (
-            select(AuditLog, User.username, User.nombres)
-            .join(User, User.id_usuario == AuditLog.id_usuario)
-        )
-        if entity:
-            statement = statement.where(AuditLog.entidad.ilike(f"%{entity.strip()}%"))
-        if action:
-            statement = statement.where(AuditLog.accion.ilike(f"%{action.strip()}%"))
-        if user_id is not None:
-            statement = statement.where(AuditLog.id_usuario == user_id)
-        if start_date:
-            statement = statement.where(
-                AuditLog.fecha_hora >= datetime.combine(start_date, time.min, tzinfo=LOCAL_TIMEZONE)
-            )
-        if end_date:
-            statement = statement.where(
-                AuditLog.fecha_hora <= datetime.combine(end_date, time.max, tzinfo=LOCAL_TIMEZONE)
-            )
-
-        rows = self.db.execute(
-            statement
-            .order_by(AuditLog.fecha_hora.desc(), AuditLog.id_auditoria.desc())
-            .offset(offset)
-            .limit(limit)
-        ).all()
+        start_at = datetime.combine(start_date, time.min, tzinfo=LOCAL_TIMEZONE) if start_date else None
+        end_at = datetime.combine(end_date, time.max, tzinfo=LOCAL_TIMEZONE) if end_date else None
+        rows = self.repo.list_history(entity, action, user_id, start_at, end_at, offset, limit)
         return [
             {
                 "id_auditoria": audit.id_auditoria,
