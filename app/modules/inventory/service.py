@@ -107,7 +107,11 @@ class InventoryService:
             products = list(self.db.scalars(
                 select(Product)
                 .join(PurchaseDetail, PurchaseDetail.id_producto == Product.id_producto)
-                .where(PurchaseDetail.id_compra == purchase.id_compra, Product.activo.is_(True))
+                .where(
+                    PurchaseDetail.id_compra == purchase.id_compra,
+                    PurchaseDetail.cant_recibida > 0,
+                    Product.activo.is_(True),
+                )
                 .order_by(Product.nombre)
             ))
         if not products:
