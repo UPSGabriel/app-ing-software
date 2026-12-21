@@ -9,7 +9,7 @@ Con Docker Desktop abierto:
 .\scripts\test.ps1
 ~~~
 
-Las pruebas automatizadas se ejecutan dentro del contenedor contra PostgreSQL. La aceptación funcional debe realizarse con datos de prueba y cuentas separadas por rol.
+CI ejecuta migraciones sobre PostgreSQL 16, Ruff y Pytest. Las pruebas de flujos de negocio usan una base SQLite en memoria aislada; la prueba de inmutabilidad de auditoría se ejecuta contra PostgreSQL. La aceptación funcional debe realizarse con datos de prueba y cuentas separadas por rol.
 
 ## Casos de prueba funcionales
 
@@ -42,6 +42,22 @@ Las pruebas automatizadas se ejecutan dentro del contenedor contra PostgreSQL. L
 | T-25 | Recibir dos veces el mismo lote con fecha/ubicación distinta | Operación rechazada y stock sin cambios |
 | T-26 | Cerrar caja con ventas en borrador o espera | Cierre rechazado hasta cobrar o cancelar esas ventas |
 | T-27 | Suspender, recuperar o cancelar venta tras cierre del turno | Operación rechazada |
+| T-28 | Anular una compra con recepción parcial | Pedido anulado, unidades recibidas permanecen en stock y se conserva auditoría |
+| T-29 | Generar etiquetas por productos, categoría o compra recibida | Vista previa devuelve solo productos activos y realmente recibidos, con copias por artículo |
+| T-30 | Vender productos con varios lotes | Se consume primero el lote con caducidad más próxima (FEFO) |
+| T-31 | Registrar dos veces la misma factura del mismo proveedor | Segunda compra rechazada por validación y restricción única |
+
+## Cobertura automatizada actual
+
+- Autenticación: bloqueo de cuenta tras cinco intentos fallidos.
+- Compras: recepción parcial, actualización de costo, anulación controlada, filtro por estado/documento y prevención de factura duplicada.
+- Inventario: generación de etiquetas por selección de productos y categoría, además de compra recibida.
+- POS: suspensión/recuperación, consumo FEFO, actualización de efectivo y rollback cuando el stock no está disponible.
+- Exportaciones: CSV UTF-8, XLSX, PDF y escape de caracteres especiales.
+- PostgreSQL: migraciones y protección append-only de auditoría.
+- Cantidades: enteros para unidad y fracciones para kg/litro.
+
+Los escenarios restantes de la tabla siguen pendientes de ejecución manual o de ampliar las pruebas automatizadas. El resultado verde de CI no sustituye la aceptación con el grupo.
 
 ## Pruebas no funcionales
 
