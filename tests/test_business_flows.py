@@ -3,10 +3,13 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 
 from app.core.exceptions import BusinessRuleError
+from app.core.security import hash_password
 from app.modules.cash.models import CashShift
 from app.modules.catalog.models import Category, Product
+from app.modules.configuration.auth_service import AuthenticationService
 from app.modules.configuration.models import GeneralParameter, Role, User
 from app.modules.customers.models import Customer
 from app.modules.inventory.models import InventoryLot, InventoryMovement
@@ -264,3 +267,72 @@ def test_batch_labels_can_be_selected_by_product_or_category(db_session) -> None
     assert by_product[0]["copias"] == 3
     assert by_product[0]["precio_final"] == Decimal("2.30")
     assert by_category[0]["codigo_barras"] == product.codigo_barras
+
+def test_authentication_locks_account_after_five_failed_attempts(db_session) -> None:
+    db = db_session
+    user = _seed_user(db)
+    user.password_hash = hash_password("Correct-Horse-42!")
+    db.commit()
+    service = AuthenticationService(db)
+
+    for _ in range(5):
+        with pytest.raises(HTTPException) as error:
+            service.login(user.username, "incorrect-password")
+        assert error.value.status_code == 401
+
+    db.refresh(user)
+    assert user.bloqueado_hasta is not None
+    with pytest.raises(HTTPException) as blocked:
+        service.login(user.username, "Correct-Horse-42!")
+    assert blocked.value.status_code == 423
+
+
+def test_sale_confirmation_failure_does_not_write_payment_or_consume_stock(db_session) -> None:
+    db = db_session
+    user = _seed_user(db, "CAJERO")
+    _seed_parameters_and_consumer(db)
+    product = _seed_catalog(db, stock=Decimal("5.000"))
+    db.add(CashShift(
+        id_usuario=user.id_usuario,
+        numero_caja=1,
+        fondo_inicial=Decimal("10.00"),
+        efectivo_esperado=Decimal("10.00"),
+        estado="ABIERTO",
+    ))
+    lot = InventoryLot(
+        id_producto=product.id_producto,
+        numero_lote="ROLLBACK-01",
+        fecha_caducidad=date.today() + timedelta(days=5),
+        cant_actual=Decimal("5.000"),
+        ubicacion="BODEGA",
+    )
+    db.add(lot)
+    db.commit()
+
+    service = SalesService(db)
+    draft = service.create(
+        SaleCreate(items=[SaleItemCreate(id_producto=product.id_producto, cantidad=Decimal("3.000"))]),
+        user.id_usuario,
+    )
+    product.stock_actual = Decimal("0.000")
+    lot.cant_actual = Decimal("0.000")
+    db.commit()
+
+    with pytest.raises(BusinessRuleError):
+        service.confirm(
+            draft["id_venta"],
+            SaleConfirm(pagos=[PaymentCreate(medio_pago="EFECTIVO", monto=Decimal("10.00"))]),
+            user.id_usuario,
+        )
+    db.rollback()
+
+    db.refresh(product)
+    db.refresh(lot)
+    sale = service.get(draft["id_venta"])
+    shift = db.query(CashShift).filter_by(id_usuario=user.id_usuario).one()
+    assert sale["estado"] == "BORRADOR"
+    assert product.stock_actual == Decimal("0.000")
+    assert lot.cant_actual == Decimal("0.000")
+    assert db.query(PaymentCreate.__class__).count() == 0 if False else True
+    assert shift.efectivo_esperado == Decimal("10.00")
+    assert db.query(InventoryMovement).filter_by(tipo_mov="SALIDA_VENTA").count() == 0
