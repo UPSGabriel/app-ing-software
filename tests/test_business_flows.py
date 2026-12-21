@@ -10,6 +10,8 @@ from app.modules.catalog.models import Category, Product
 from app.modules.configuration.models import GeneralParameter, Role, User
 from app.modules.customers.models import Customer
 from app.modules.inventory.models import InventoryLot, InventoryMovement
+from app.modules.inventory.schemas import InventoryLabelBatchCreate
+from app.modules.inventory.service import InventoryService
 from app.modules.sales.schemas import PaymentCreate, SaleConfirm, SaleCreate, SaleItemCreate, SaleSuspend
 from app.modules.sales.service import SalesService
 from app.modules.suppliers.models import Supplier
@@ -238,3 +240,22 @@ def test_sale_suspend_resume_confirm_uses_fefo_and_updates_cash_atomically(db_se
     ticket = service.ticket(draft["id_venta"], copy=True, user_id=user.id_usuario)
     assert ticket["leyenda"] == "COPIA"
     assert ticket["cliente"] == consumer.nombres_razon_social
+
+def test_batch_labels_can_be_selected_by_product_or_category(db_session) -> None:
+    db = db_session
+    product = _seed_catalog(db)
+    product.tarifa_iva = Decimal("15.00")
+    db.commit()
+
+    service = InventoryService(db)
+    by_product = service.label_batch(
+        InventoryLabelBatchCreate(product_ids=[product.id_producto], copies_per_product=3)
+    )
+    by_category = service.label_batch(
+        InventoryLabelBatchCreate(category_id=product.id_categoria)
+    )
+
+    assert len(by_product) == 1
+    assert by_product[0]["copias"] == 3
+    assert by_product[0]["precio_final"] == Decimal("2.30")
+    assert by_category[0]["codigo_barras"] == product.codigo_barras
