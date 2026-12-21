@@ -12,7 +12,11 @@ COPY alembic.ini ./
 COPY tests ./tests
 
 RUN python -m pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir ".[dev]"
+    && pip install --no-cache-dir ".[dev]" \
+    && groupadd --system app \
+    && useradd --system --gid app --home-dir /app --no-create-home app
+
+USER app
 
 EXPOSE 8000
 
