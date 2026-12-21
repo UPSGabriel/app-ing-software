@@ -124,7 +124,7 @@ class ReportService:
         shift = self.db.get(CashShift, shift_id)
         if shift is None:
             raise ResourceNotFoundError("Turno de caja no encontrado.")
-        sales = list(self.db.scalars(select(Sale).where(Sale.id_turno == shift_id).order_by(Sale.fecha_hora)))
+        sales = list(self.db.scalars(select(Sale).where(Sale.id_turno == shift_id, Sale.estado.in_(("CONFIRMADA", "ANULADA"))).order_by(Sale.fecha_hora)))
         movements = list(self.db.scalars(select(CashMovement).where(CashMovement.id_turno == shift_id).order_by(CashMovement.fecha_hora)))
         payment_rows = self.db.execute(
             select(Payment.medio_pago, func.sum(Payment.monto), func.sum(Payment.vuelto))
