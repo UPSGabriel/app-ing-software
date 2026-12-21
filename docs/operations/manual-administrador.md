@@ -16,7 +16,7 @@ Inicie sesión mediante POST /api/v1/auth/login. Use el token JWT en Swagger con
 
 ## Autorizaciones
 - Autorizar descuentos manuales superiores al máximo configurado.
-- Ejecutar anulaciones de comprobantes con motivo.
+- Ejecutar anulaciones de comprobantes con motivo. Si el turno original ya cerró otro día, revisar el indicador de reembolso pendiente y registrar el egreso en la caja actual.
 - Realizar ajustes y mermas de inventario con motivo.
 - Revisar el registro de auditoría.
 
