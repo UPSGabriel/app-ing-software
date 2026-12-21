@@ -21,7 +21,7 @@ La matriz distingue entre código existente y evidencia de aceptación. Los requ
 | RF-13 Ventas en espera | suspender, recuperar y cancelar borradores antes del cierre | Implementado; probar mismo turno |
 | RF-14 Promociones y descuentos | 2x1, 3x2, porcentaje, combo y autorización | Implementado; probar escenarios y reglas aprobadas |
 | RF-15 Comprobante | secuencial, IVA, pagos, vuelto y reimpresión COPIA | API lista; impresión física pendiente |
-| RF-16 Anulación | motivo, reverso de stock, movimiento de efectivo y auditoría | Implementado; probar mismo día y turno cerrado |
+| RF-16 Anulación | motivo, reverso de stock, auditoría y ajuste de efectivo cuando corresponde el mismo día | Implementado; probar turno abierto, cierre del mismo día y reembolso posterior |
 | RF-17 Apertura/cierre de caja | turnos por usuario/caja y protección al cerrar | Implementado; probar concurrencia |
 | RF-18 Ingresos/egresos | movimientos y límite de efectivo disponible | Implementado; probar arqueo |
 | RF-19 Pagos mixtos | efectivo, tarjeta, transferencia y vuelto | Implementado; probar combinaciones |
