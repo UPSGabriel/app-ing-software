@@ -12,7 +12,8 @@ from app.modules.catalog.models import Product
 from app.modules.configuration.models import GeneralParameter
 from app.modules.inventory.models import InventoryLot, InventoryMovement
 from app.modules.inventory.repository import InventoryRepository
-from app.modules.inventory.schemas import InventoryAdjustmentCreate, InventoryLabelCreate
+from app.modules.suppliers.models import Purchase, PurchaseDetail
+from app.modules.inventory.schemas import InventoryAdjustmentCreate, InventoryLabelBatchCreate, InventoryLabelCreate
 
 
 class InventoryService:
@@ -83,6 +84,36 @@ class InventoryService:
             "unidad_medida": product.unidad_medida,
             "copias": data.copias,
         }
+
+    def label_batch(self, data: InventoryLabelBatchCreate) -> list[dict]:
+        if data.product_ids:
+            products = list(self.db.scalars(
+                select(Product)
+                .where(Product.id_producto.in_(data.product_ids), Product.activo.is_(True))
+                .order_by(Product.nombre)
+            ))
+            if len(products) != len(data.product_ids):
+                raise ResourceNotFoundError("Uno o más productos seleccionados no existen o están inactivos.")
+        elif data.category_id is not None:
+            products = list(self.db.scalars(
+                select(Product)
+                .where(Product.id_categoria == data.category_id, Product.activo.is_(True))
+                .order_by(Product.nombre)
+            ))
+        else:
+            purchase = self.db.get(Purchase, data.purchase_id)
+            if purchase is None:
+                raise ResourceNotFoundError("Recepción de compra no encontrada.")
+            products = list(self.db.scalars(
+                select(Product)
+                .join(PurchaseDetail, PurchaseDetail.id_producto == Product.id_producto)
+                .where(PurchaseDetail.id_compra == purchase.id_compra, Product.activo.is_(True))
+                .order_by(Product.nombre)
+            ))
+        if not products:
+            raise ResourceNotFoundError("No hay productos activos para generar etiquetas.")
+        label_request = InventoryLabelCreate(copias=data.copies_per_product)
+        return [self.label_data(product.id_producto, label_request) for product in products]
 
     def adjust(self, data: InventoryAdjustmentCreate, actor_id: int) -> dict:
         product = self.db.scalar(select(Product).where(Product.id_producto == data.id_producto).with_for_update())
