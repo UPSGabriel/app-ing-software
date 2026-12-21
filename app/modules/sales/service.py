@@ -14,7 +14,7 @@ from app.modules.catalog.models import Product
 from app.modules.configuration.models import GeneralParameter, Role, User
 from app.modules.customers.models import Customer
 from app.modules.inventory.models import InventoryLot, InventoryMovement
-from app.modules.sales.models import Payment, Promotion, PromotionProduct, Sale, SaleDetail
+from app.modules.sales.models import Payment, Promotion, Sale, SaleDetail
 from app.modules.sales.repository import SalesRepository
 from app.modules.sales.schemas import PromotionCreate, SaleConfirm, SaleCreate, SaleSuspend, SaleVoid
 
@@ -31,12 +31,13 @@ class PromotionService:
             raise BusinessRuleError("La fecha final de la promoción debe ser igual o posterior a la inicial.")
         if data.tipo in {"PORCENTAJE", "COMBO"} and data.valor_descuento > 100:
             raise BusinessRuleError("El descuento porcentual no puede superar el 100%.")
-        products = []
+        product_ids = [item.id_producto for item in data.productos]
+        if len(product_ids) != len(set(product_ids)):
+            raise BusinessRuleError("No repita productos dentro de una misma promoción.")
         for item in data.productos:
             product = self.db.get(Product, item.id_producto)
             if product is None or not product.activo:
                 raise BusinessRuleError(f"El producto {item.id_producto} no existe o está inactivo.")
-            products.append(item)
         promotion = Promotion(
             nombre=data.nombre.strip(),
             tipo=data.tipo,
@@ -47,12 +48,9 @@ class PromotionService:
         )
         self.db.add(promotion)
         self.db.flush()
-        for item in products:
-            self.db.add(PromotionProduct(
-                id_promocion=promotion.id_promocion,
-                id_producto=item.id_producto,
-                cant_minima=item.cant_minima,
-            ))
+        from app.modules.sales.models import PromotionProduct
+        for item in data.productos:
+            self.db.add(PromotionProduct(id_promocion=promotion.id_promocion, id_producto=item.id_producto, cant_minima=item.cant_minima))
         record_audit(db=self.db, user_id=actor_id, entity="PROMOCION", action="CREAR", new_value={"id_promocion": promotion.id_promocion, "nombre": promotion.nombre, "tipo": promotion.tipo})
         self.db.commit()
         self.db.refresh(promotion)
@@ -146,7 +144,6 @@ class SalesService:
                         share = money(combo_discount * (detail.cantidad * detail.precio_unit) / eligible_gross)
                         promo_discounts[detail.id_det_venta] = max(promo_discounts[detail.id_det_venta], share)
                 continue
-
             for detail in details:
                 minimum = requirements.get(detail.id_producto)
                 if minimum is None or detail.cantidad < minimum:
@@ -270,10 +267,10 @@ class SalesService:
         products = {}
         for product_id in product_ids:
             product = self.db.scalar(select(Product).where(Product.id_producto == product_id).with_for_update())
-            if product is None or product.stock_actual < sum((d.cantidad for d in details if d.id_producto == product_id), Decimal("0")):
+            required = sum((d.cantidad for d in details if d.id_producto == product_id), Decimal("0"))
+            if product is None or product.stock_actual < required:
                 raise BusinessRuleError(f"Stock insuficiente para el producto {product_id}.")
             products[product_id] = product
-
         for detail in details:
             product = products[detail.id_producto]
             remaining = detail.cantidad
@@ -315,7 +312,6 @@ class SalesService:
         shift = self.db.scalar(select(CashShift).where(CashShift.id_turno == sale.id_turno).with_for_update())
         if shift is None or shift.estado != "ABIERTO":
             raise BusinessRuleError("El turno de caja asociado no está abierto.")
-
         paid_total = money(sum((p.monto for p in data.pagos), Decimal("0")))
         if paid_total < sale.total_pagar:
             raise BusinessRuleError("El total de los pagos no cubre el valor de la venta.")

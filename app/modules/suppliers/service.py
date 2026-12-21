@@ -9,7 +9,6 @@ from app.core.exceptions import BusinessRuleError, ResourceNotFoundError
 from app.core.money import money, quantity, unit_cost
 from app.core.validators import validate_ecuadorian_ruc
 from app.modules.catalog.models import Product
-from app.modules.configuration.models import GeneralParameter
 from app.modules.inventory.models import InventoryLot, InventoryMovement
 from app.modules.suppliers.models import Purchase, PurchaseDetail, Supplier
 from app.modules.suppliers.repository import PurchaseRepository, SupplierRepository
@@ -66,6 +65,17 @@ class PurchaseService:
         result_details = []
         for detail in details:
             product = self.db.get(Product, detail.id_producto)
+            previous_cost = self.db.scalar(
+                select(PurchaseDetail.costo_unit)
+                .join(Purchase, Purchase.id_compra == PurchaseDetail.id_compra)
+                .where(
+                    PurchaseDetail.id_producto == detail.id_producto,
+                    Purchase.id_proveedor == purchase.id_proveedor,
+                    Purchase.fecha_compra < purchase.fecha_compra,
+                )
+                .order_by(Purchase.fecha_compra.desc(), Purchase.id_compra.desc())
+                .limit(1)
+            )
             result_details.append({
                 "id_det_compra": detail.id_det_compra,
                 "id_producto": detail.id_producto,
@@ -75,7 +85,7 @@ class PurchaseService:
                 "costo_unit": detail.costo_unit,
                 "descuento": detail.descuento,
                 "subtotal": detail.subtotal,
-                "alerta_variacion_costo": bool(product and detail.costo_unit > product.costo_unit),
+                "alerta_variacion_costo": bool(previous_cost is not None and detail.costo_unit > previous_cost),
             })
         return {
             "id_compra": purchase.id_compra,
@@ -113,7 +123,7 @@ class PurchaseService:
             raise BusinessRuleError("Ese número de documento ya está registrado para el proveedor.")
         subtotal = Decimal("0.00")
         iva_total = Decimal("0.00")
-        detail_rows: list[tuple[PurchaseDetail, Decimal]] = []
+        detail_rows: list[PurchaseDetail] = []
         for item in data.detalles:
             product = self.db.scalar(select(Product).where(Product.id_producto == item.id_producto).with_for_update())
             if product is None or not product.activo:
@@ -124,14 +134,14 @@ class PurchaseService:
             line_vat = money(line_base * product.tarifa_iva / Decimal("100"))
             subtotal += line_base
             iva_total += line_vat
-            detail_rows.append((PurchaseDetail(
+            detail_rows.append(PurchaseDetail(
                 id_producto=product.id_producto,
                 cant_pedida=quantity(item.cant_pedida),
                 cant_recibida=Decimal("0.000"),
                 costo_unit=unit_cost(item.costo_unit),
                 descuento=money(item.descuento),
                 subtotal=line_base,
-            ), line_vat))
+            ))
         purchase = Purchase(
             id_proveedor=data.id_proveedor,
             id_usuario=actor_id,
@@ -145,7 +155,7 @@ class PurchaseService:
         )
         self.db.add(purchase)
         self.db.flush()
-        for detail, _ in detail_rows:
+        for detail in detail_rows:
             detail.id_compra = purchase.id_compra
             self.db.add(detail)
         record_audit(db=self.db, user_id=actor_id, entity="COMPRA", action="CREAR", new_value={"id_compra": purchase.id_compra, "numero_factura": purchase.numero_factura, "total": str(purchase.total)})

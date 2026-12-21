@@ -8,9 +8,11 @@ from app.core.exceptions import BusinessRuleError, ResourceNotFoundError
 from app.core.money import money
 from app.modules.cash.models import CashMovement, CashShift
 from app.modules.catalog.models import Category, Product
+from app.modules.configuration.models import GeneralParameter
 from app.modules.customers.models import Customer
 from app.modules.inventory.models import InventoryLot
 from app.modules.sales.models import Payment, Sale, SaleDetail
+from app.modules.suppliers.models import Purchase, PurchaseDetail
 
 
 class ReportService:
@@ -38,6 +40,8 @@ class ReportService:
                 .where(Purchase.id_proveedor == supplier_id)
             )
             statement = statement.where(Product.id_producto.in_(supplier_products))
+        parameters = self.db.get(GeneralParameter, 1)
+        alert_days = parameters.dias_alerta_caducidad if parameters else 15
         rows = []
         for product, category_name in self.db.execute(statement).all():
             expiring_lot = self.db.scalar(
@@ -46,7 +50,7 @@ class ReportService:
                     InventoryLot.id_producto == product.id_producto,
                     InventoryLot.cant_actual > 0,
                     InventoryLot.fecha_caducidad.is_not(None),
-                    InventoryLot.fecha_caducidad <= date.today() + timedelta(days=15),
+                    InventoryLot.fecha_caducidad <= date.today() + timedelta(days=alert_days),
                 )
                 .order_by(InventoryLot.fecha_caducidad)
                 .limit(1)
@@ -131,12 +135,8 @@ class ReportService:
         shift = self.db.get(CashShift, shift_id)
         if shift is None:
             raise ResourceNotFoundError("Turno de caja no encontrado.")
-        sales = list(self.db.scalars(
-            select(Sale).where(Sale.id_turno == shift_id).order_by(Sale.fecha_hora)
-        ))
-        movements = list(self.db.scalars(
-            select(CashMovement).where(CashMovement.id_turno == shift_id).order_by(CashMovement.fecha_hora)
-        ))
+        sales = list(self.db.scalars(select(Sale).where(Sale.id_turno == shift_id).order_by(Sale.fecha_hora)))
+        movements = list(self.db.scalars(select(CashMovement).where(CashMovement.id_turno == shift_id).order_by(CashMovement.fecha_hora)))
         payment_rows = self.db.execute(
             select(Payment.medio_pago, func.sum(Payment.monto), func.sum(Payment.vuelto))
             .join(Sale, Sale.id_venta == Payment.id_venta)

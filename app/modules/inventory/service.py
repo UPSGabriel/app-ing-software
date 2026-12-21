@@ -1,4 +1,5 @@
 from decimal import Decimal
+from uuid import uuid4
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -76,7 +77,7 @@ class InventoryService:
         if data.tipo == "ENTRADA":
             lot = InventoryLot(
                 id_producto=product.id_producto,
-                numero_lote=f"AJ-{product.id_producto}-{int(__import__('time').time())}",
+                numero_lote=f"AJ-{product.id_producto}-{uuid4().hex[:8].upper()}",
                 cant_actual=amount,
                 ubicacion="AJUSTE",
             )
@@ -107,6 +108,8 @@ class InventoryService:
                     tipo_mov="AJUSTE_SALIDA", cantidad=taken, stock_anterior=before,
                     stock_nuevo=quantity(before - (amount - remaining)), motivo=data.motivo,
                 ))
+            if remaining > 0:
+                raise BusinessRuleError("Los lotes disponibles no coinciden con el stock del producto.")
             product.stock_actual = quantity(before - amount)
         record_audit(db=self.db, user_id=actor_id, entity="INVENTARIO", action="AJUSTE", old_value={"id_producto": product.id_producto, "stock": str(before)}, new_value={"tipo": data.tipo, "cantidad": str(amount), "stock": str(product.stock_actual)}, reason=data.motivo)
         self.db.commit()
