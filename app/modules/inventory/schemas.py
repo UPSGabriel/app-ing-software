@@ -9,6 +9,9 @@ class InventoryAdjustmentCreate(BaseModel):
     tipo: str = Field(pattern=r"^(ENTRADA|SALIDA)$")
     cantidad: Decimal = Field(gt=0, max_digits=12, decimal_places=3)
     motivo: str = Field(min_length=5, max_length=180)
+    numero_lote: str | None = Field(default=None, min_length=1, max_length=30)
+    fecha_caducidad: date | None = None
+    ubicacion: str = Field(default="BODEGA", min_length=1, max_length=30)
 
 
 class InventoryLabelCreate(BaseModel):
