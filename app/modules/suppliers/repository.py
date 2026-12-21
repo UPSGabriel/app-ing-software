@@ -43,6 +43,8 @@ class PurchaseRepository:
         start_date: date | None = None,
         end_date: date | None = None,
         product_id: int | None = None,
+        status: str | None = None,
+        document: str | None = None,
         offset: int = 0,
         limit: int = 100,
     ) -> list[Purchase]:
@@ -56,4 +58,8 @@ class PurchaseRepository:
         if product_id:
             matching_purchases = select(PurchaseDetail.id_compra).where(PurchaseDetail.id_producto == product_id)
             statement = statement.where(Purchase.id_compra.in_(matching_purchases))
+        if status:
+            statement = statement.where(Purchase.estado == status)
+        if document:
+            statement = statement.where(Purchase.numero_factura.ilike(f"%{document.strip()}%"))
         return list(self.db.scalars(statement.offset(offset).limit(limit)))
