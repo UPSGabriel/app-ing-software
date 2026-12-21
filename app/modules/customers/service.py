@@ -39,6 +39,7 @@ class CustomerService:
             identificacion=data.identificacion,
             nombres_razon_social=data.nombres_razon_social.strip(),
             telefono=data.telefono,
+            direccion=data.direccion,
             correo=str(data.correo) if data.correo else None,
             consumidor_final=False,
         )
@@ -59,11 +60,11 @@ class CustomerService:
             raise ResourceNotFoundError("Cliente no encontrado.")
         if customer.consumidor_final:
             raise BusinessRuleError("El registro Consumidor Final no se puede modificar.")
-        old = {"nombres_razon_social": customer.nombres_razon_social, "telefono": customer.telefono, "correo": customer.correo}
+        old = {"nombres_razon_social": customer.nombres_razon_social, "telefono": customer.telefono, "direccion": customer.direccion, "correo": customer.correo}
         for key, value in data.model_dump(exclude_unset=True).items():
             if value is not None:
                 setattr(customer, key, value)
-        record_audit(db=self.db, user_id=actor_id, entity="CLIENTE", action="ACTUALIZAR", old_value=old, new_value={"nombres_razon_social": customer.nombres_razon_social, "telefono": customer.telefono, "correo": customer.correo})
+        record_audit(db=self.db, user_id=actor_id, entity="CLIENTE", action="ACTUALIZAR", old_value=old, new_value={"nombres_razon_social": customer.nombres_razon_social, "telefono": customer.telefono, "direccion": customer.direccion, "correo": customer.correo})
         self.db.commit()
         self.db.refresh(customer)
         return customer
