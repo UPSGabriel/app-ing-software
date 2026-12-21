@@ -49,9 +49,10 @@ def sales_report(
     category_id: int | None = None,
     product_id: int | None = None,
     user_id: int | None = None,
+    order_by: str = Query(default="UNIDADES", pattern=r"^(UNIDADES|INGRESOS)$"),
     format: str = Query(default="json", pattern=r"^(json|csv|xlsx|pdf)$"),
 ):
-    rows = ReportService(db).sales(start_date, end_date, category_id, product_id, user_id)
+    rows = ReportService(db).sales(start_date, end_date, category_id, product_id, user_id, order_by)
     return _export_or_json("Reporte de ventas SGM", rows, format, "reporte-ventas")
 
 
