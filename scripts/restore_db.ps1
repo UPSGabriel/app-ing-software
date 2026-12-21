@@ -7,9 +7,33 @@ $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $ProjectRoot
 
+if (-not [System.IO.Path]::IsPathRooted($BackupFile)) {
+    $Candidate = Join-Path $ProjectRoot $BackupFile
+    if (-not (Test-Path $Candidate) -and (Test-Path ".env")) {
+        $BackupPath = "backups"
+        Get-Content ".env" | ForEach-Object {
+            if ($_ -match '^\s*BACKUP_DIR=(.*)$') {
+                $BackupPath = $matches[1].Trim()
+            }
+        }
+        if ([System.IO.Path]::IsPathRooted($BackupPath)) {
+            $BackupDirectory = $BackupPath
+        }
+        else {
+            $BackupDirectory = Join-Path $ProjectRoot $BackupPath
+        }
+        $Candidate = Join-Path $BackupDirectory $BackupFile
+    }
+    $BackupFile = $Candidate
+}
+
 if (-not (Test-Path $BackupFile)) {
     throw "No se encontró el archivo de respaldo: $BackupFile"
 }
+if (-not (Test-Path ".env")) {
+    throw "No existe .env. Ejecute primero .\scripts\start.ps1."
+}
+
 $Confirmation = Read-Host "Esta operación reemplazará los datos actuales. Escriba RESTAURAR para continuar"
 if ($Confirmation -ne "RESTAURAR") {
     Write-Host "Restauración cancelada."

@@ -14,7 +14,13 @@ Get-Content ".env" | ForEach-Object {
 }
 $Database = if ($Values["POSTGRES_DB"]) { $Values["POSTGRES_DB"] } else { "sgm_db" }
 $User = if ($Values["POSTGRES_USER"]) { $Values["POSTGRES_USER"] } else { "sgm" }
-$BackupDirectory = Join-Path $ProjectRoot "backups"
+$BackupPath = if ($Values["BACKUP_DIR"]) { $Values["BACKUP_DIR"] } else { "backups" }
+if ([System.IO.Path]::IsPathRooted($BackupPath)) {
+    $BackupDirectory = $BackupPath
+}
+else {
+    $BackupDirectory = Join-Path $ProjectRoot $BackupPath
+}
 New-Item -ItemType Directory -Force -Path $BackupDirectory | Out-Null
 
 docker compose up -d db
