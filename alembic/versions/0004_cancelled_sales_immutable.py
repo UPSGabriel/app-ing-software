@@ -1,12 +1,12 @@
 """Make cancelled draft sales and their details immutable.
 
 Revision ID: 0004_cancelled_sales_immutable
-Revises: 0003_sale_cost_and_lot_constraints
+Revises: 0003_sale_cost_lot
 """
 from alembic import op
 
 revision = "0004_cancelled_sales_immutable"
-down_revision = "0003_sale_cost_and_lot_constraints"
+down_revision = "0003_sale_cost_lot"
 branch_labels = None
 depends_on = None
 
