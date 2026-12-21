@@ -6,6 +6,7 @@ from app.core.security import hash_password
 from app.core.validators import validate_ecuadorian_cedula
 from app.db.session import SessionLocal
 from app.modules.configuration.models import Role, User
+from app.modules.customers.models import Customer
 
 ROLE_PERMISSIONS = {
     "ADMINISTRADOR": ["*"],
@@ -26,11 +27,23 @@ def main() -> None:
                 role.permisos_json = {"permissions": permissions}
                 role.activo = True
         db.commit()
+
+        consumer = db.scalar(select(Customer).where(Customer.consumidor_final.is_(True)))
+        if consumer is None:
+            db.add(Customer(
+                tipo_doc="CONSUMIDOR_FINAL",
+                identificacion="9999999999999",
+                nombres_razon_social="CONSUMIDOR FINAL",
+                consumidor_final=True,
+            ))
+            db.commit()
+
         admin_role = db.scalar(select(Role).where(Role.nombre == "ADMINISTRADOR"))
         existing = db.scalar(select(User).where(User.id_rol == admin_role.id_rol))
         if existing:
             print(f"Ya existe un usuario administrador: {existing.username}")
             return
+
         cedula = input("Cédula del administrador (10 dígitos): ").strip()
         if not validate_ecuadorian_cedula(cedula):
             raise SystemExit("La cédula no es válida.")

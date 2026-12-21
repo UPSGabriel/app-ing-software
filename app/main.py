@@ -11,10 +11,11 @@ from app.modules.suppliers.router import router as suppliers_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.cash.router import router as cash_router
 from app.modules.sales.router import router as sales_router
+from app.modules.customers.router import router as customers_router
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.5.0",
+    version="0.6.0",
     description="API REST del Sistema de Gestión de Minimercado (SGM v1.0), para operación local en red LAN.",
     docs_url="/docs",
     redoc_url="/redoc",
@@ -36,6 +37,7 @@ app.include_router(suppliers_router, prefix=settings.api_v1_prefix)
 app.include_router(inventory_router, prefix=settings.api_v1_prefix)
 app.include_router(cash_router, prefix=settings.api_v1_prefix)
 app.include_router(sales_router, prefix=settings.api_v1_prefix)
+app.include_router(customers_router, prefix=settings.api_v1_prefix)
 
 
 @app.exception_handler(BusinessRuleError)
@@ -50,4 +52,4 @@ async def resource_not_found_handler(request: Request, exc: ResourceNotFoundErro
 
 @app.get("/", tags=["Sistema"], summary="Información de la API")
 def root() -> dict[str, str]:
-    return {"name": settings.app_name, "version": "0.5.0", "docs": "/docs"}
+    return {"name": settings.app_name, "version": "0.6.0", "docs": "/docs"}
