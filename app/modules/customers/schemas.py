@@ -8,12 +8,14 @@ class CustomerCreate(BaseModel):
     identificacion: str = Field(min_length=5, max_length=20)
     nombres_razon_social: str = Field(min_length=2, max_length=120)
     telefono: str | None = Field(default=None, max_length=20)
+    direccion: str | None = Field(default=None, max_length=180)
     correo: EmailStr | None = None
 
 
 class CustomerUpdate(BaseModel):
     nombres_razon_social: str | None = Field(default=None, min_length=2, max_length=120)
     telefono: str | None = Field(default=None, max_length=20)
+    direccion: str | None = Field(default=None, max_length=180)
     correo: EmailStr | None = None
 
 
@@ -24,6 +26,7 @@ class CustomerRead(BaseModel):
     identificacion: str
     nombres_razon_social: str
     telefono: str | None
+    direccion: str | None
     correo: str | None
     consumidor_final: bool
 
