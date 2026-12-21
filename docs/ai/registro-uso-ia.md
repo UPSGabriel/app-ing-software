@@ -86,6 +86,22 @@ Se prepararon scripts PowerShell para iniciar, detener, revisar registros, ejecu
 
 La automatización reduce pasos manuales y evita instalar dependencias de Python en Windows. Los secretos se generan localmente y no se guardan en el repositorio. Sin embargo, los scripts todavía deben ejecutarse en el equipo del estudiante; se debe comprobar el arranque, ejecutar Pytest/Ruff y realizar una restauración cronometrada. No se afirma que el sistema funciona hasta tener esas evidencias.
 
+## Interacción 4 - Auditoría de CI y cierre de requisitos
+
+**Herramienta:** ChatGPT (GPT-6).
+
+**Prompt utilizado:**
+
+> brooo, termina todo por favor, solo quiero llegar para hacer las pruebas y enviar el programa al AVAC, asi que porfa ayudame bien bro, tqm
+
+**Respuesta obtenida (síntesis):**
+
+Se revisaron los registros de GitHub Actions y se corrigieron problemas de migraciones Alembic, inicialización de variables en recepción, dependencias de FastAPI y anotaciones de tipos en repositorios. Se completaron filtros y anulación de compras, dirección de clientes, etiquetas por lote y ordenamiento de reportes. Se añadieron pruebas automatizadas de recepción, FEFO, caja, cancelación y exportación.
+
+**Revisión crítica (menos de 100 palabras):**
+
+Las correcciones se contrastaron con los registros reales de CI y los requisitos RF-06, RF-07, RF-11, RF-21 y RF-24. Se conservaron las transacciones y la auditoría, y las nuevas migraciones verifican si las columnas o restricciones ya existen para evitar duplicarlas. Las pruebas de servicios usan una base SQLite aislada y CI valida migraciones PostgreSQL. Aún se requiere confirmar el resultado final de CI y realizar las pruebas de aceptación del grupo y periféricos físicos.
+
 ## Registro de revisión y responsabilidad
 
 - La IA generó propuestas, código y documentación; no sustituye la revisión del grupo.
