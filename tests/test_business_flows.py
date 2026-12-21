@@ -5,10 +5,12 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 
+from app.core.audit import record_audit
 from app.core.exceptions import BusinessRuleError
 from app.core.security import hash_password
 from app.modules.cash.models import CashShift
 from app.modules.catalog.models import Category, Product
+from app.modules.configuration.audit_service import AuditService
 from app.modules.configuration.auth_service import AuthenticationService
 from app.modules.configuration.models import GeneralParameter, Role, User
 from app.modules.customers.models import Customer
@@ -337,3 +339,32 @@ def test_sale_confirmation_failure_does_not_write_payment_or_consume_stock(db_se
     assert db.query(Payment).filter_by(id_venta=draft["id_venta"]).count() == 0
     assert shift.efectivo_esperado == Decimal("10.00")
     assert db.query(InventoryMovement).filter_by(tipo_mov="SALIDA_VENTA").count() == 0
+
+def test_audit_history_decodes_values_and_filters_by_entity(db_session) -> None:
+    db = db_session
+    user = _seed_user(db)
+    record_audit(
+        db,
+        user_id=user.id_usuario,
+        entity="PRODUCTO",
+        action="ACTUALIZAR_PRECIO",
+        old_value={"precio": "1.00"},
+        new_value={"precio": "1.25"},
+        reason="Actualización autorizada",
+    )
+    record_audit(
+        db,
+        user_id=user.id_usuario,
+        entity="CLIENTE",
+        action="CREAR",
+        new_value={"identificacion": "TEST"},
+    )
+    db.commit()
+
+    rows = AuditService(db).list(entity="PRODUCTO", action="PRECIO", user_id=user.id_usuario)
+
+    assert len(rows) == 1
+    assert rows[0]["username"] == user.username
+    assert rows[0]["valor_anterior"] == {"precio": "1.00"}
+    assert rows[0]["valor_nuevo"] == {"precio": "1.25"}
+    assert rows[0]["motivo"] == "Actualización autorizada"
