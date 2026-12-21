@@ -25,8 +25,11 @@ class SalesRepository:
     def payments(self, sale_id: int) -> list[Payment]:
         return list(self.db.scalars(select(Payment).where(Payment.id_venta == sale_id).order_by(Payment.id_pago)))
 
-    def list(self, offset: int = 0, limit: int = 100) -> list[Sale]:
-        statement = select(Sale).order_by(Sale.fecha_hora.desc()).offset(offset).limit(limit)
+    def list(self, offset: int = 0, limit: int = 100, user_id: int | None = None) -> list[Sale]:
+        statement = select(Sale)
+        if user_id is not None:
+            statement = statement.where(Sale.id_usuario == user_id)
+        statement = statement.order_by(Sale.fecha_hora.desc()).offset(offset).limit(limit)
         return list(self.db.scalars(statement))
 
     def active_promotions(self, on_date: date) -> list[Promotion]:

@@ -30,6 +30,9 @@ class CashRepository:
         )
         return self.db.scalar(statement)
 
-    def list(self, offset: int = 0, limit: int = 100) -> list[CashShift]:
-        statement = select(CashShift).order_by(CashShift.fecha_apertura.desc()).offset(offset).limit(limit)
+    def list(self, offset: int = 0, limit: int = 100, user_id: int | None = None) -> list[CashShift]:
+        statement = select(CashShift)
+        if user_id is not None:
+            statement = statement.where(CashShift.id_usuario == user_id)
+        statement = statement.order_by(CashShift.fecha_apertura.desc()).offset(offset).limit(limit)
         return list(self.db.scalars(statement))

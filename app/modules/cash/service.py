@@ -11,6 +11,7 @@ from app.core.money import money
 from app.modules.cash.models import CashMovement, CashShift
 from app.modules.cash.repository import CashRepository
 from app.modules.cash.schemas import CashCloseCreate, CashMovementCreate, CashOpenCreate
+from app.modules.configuration.models import Role, User
 from app.modules.sales.models import Payment, Sale
 
 DENOMINATIONS = {
@@ -55,8 +56,14 @@ class CashService:
             raise ResourceNotFoundError("El usuario no tiene un turno de caja abierto.")
         return shift
 
-    def list_shifts(self, offset: int = 0, limit: int = 100) -> list[CashShift]:
-        return self.repo.list(offset, limit)
+    def list_shifts(self, offset: int = 0, limit: int = 100, actor_id: int | None = None) -> list[CashShift]:
+        scoped_user_id = None
+        if actor_id is not None:
+            user = self.db.get(User, actor_id)
+            role = self.db.get(Role, user.id_rol) if user else None
+            if role is None or role.nombre not in {"ADMINISTRADOR", "CONTADOR"}:
+                scoped_user_id = actor_id
+        return self.repo.list(offset, limit, scoped_user_id)
 
     def add_movement(self, shift_id: int, data: CashMovementCreate, user_id: int) -> CashMovement:
         shift = self.repo.get(shift_id, lock=True)

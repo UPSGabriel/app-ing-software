@@ -65,6 +65,17 @@ class SalesService:
         self.db = db
         self.repo = SalesRepository(db)
 
+    def _can_view_all_sales(self, user_id: int) -> bool:
+        user = self.db.get(User, user_id)
+        if user is None:
+            return False
+        role = self.db.get(Role, user.id_rol)
+        return role is not None and role.nombre in {"ADMINISTRADOR", "CONTADOR"}
+
+    def _ensure_sale_access(self, sale: Sale, user_id: int) -> None:
+        if sale.id_usuario != user_id and not self._can_view_all_sales(user_id):
+            raise ResourceNotFoundError("Venta no encontrada.")
+
     def _authorize_manual_discount(self, pct: Decimal, username: str | None, password: str | None) -> bool:
         params = self.db.get(GeneralParameter, 1)
         max_pct = params.max_desc_cajero if params else Decimal("5.00")
@@ -120,10 +131,12 @@ class SalesService:
             "pagos": payments,
         }
 
-    def ticket(self, sale_id: int, copy: bool = False) -> dict:
+    def ticket(self, sale_id: int, copy: bool = False, user_id: int | None = None) -> dict:
         sale = self.repo.get(sale_id)
         if sale is None:
             raise ResourceNotFoundError("Venta no encontrada.")
+        if user_id is not None:
+            self._ensure_sale_access(sale, user_id)
         if sale.estado not in {"CONFIRMADA", "ANULADA"}:
             raise BusinessRuleError("Solo se puede emitir ticket de una venta confirmada o anulada.")
         params = self.db.get(GeneralParameter, 1)
@@ -205,13 +218,16 @@ class SalesService:
         self.db.refresh(sale)
         return self._serialize(sale)
 
-    def list(self, offset: int = 0, limit: int = 100) -> list[dict]:
-        return [self._serialize(sale) for sale in self.repo.list(offset, limit)]
+    def list(self, offset: int = 0, limit: int = 100, user_id: int | None = None) -> list[dict]:
+        scoped_user_id = None if user_id is not None and self._can_view_all_sales(user_id) else user_id
+        return [self._serialize(sale) for sale in self.repo.list(offset, limit, scoped_user_id)]
 
-    def get(self, sale_id: int) -> dict:
+    def get(self, sale_id: int, user_id: int | None = None) -> dict:
         sale = self.repo.get(sale_id)
         if sale is None:
             raise ResourceNotFoundError("Venta no encontrada.")
+        if user_id is not None:
+            self._ensure_sale_access(sale, user_id)
         return self._serialize(sale)
 
     def suspend(self, sale_id: int, data: SaleSuspend, user_id: int) -> dict:

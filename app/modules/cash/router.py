@@ -23,8 +23,8 @@ def current_shift(db: DbSession, actor=Depends(require_permissions("cash:read"))
 
 
 @router.get("/shifts", response_model=list[CashShiftRead], summary="Listar turnos de caja")
-def list_shifts(db: DbSession, _: Annotated[object, Depends(require_permissions("cash:read"))], offset: int = Query(default=0, ge=0), limit: int = Query(default=100, ge=1, le=200)):
-    return CashService(db).list_shifts(offset, limit)
+def list_shifts(db: DbSession, actor=Depends(require_permissions("cash:read")), offset: int = Query(default=0, ge=0), limit: int = Query(default=100, ge=1, le=200)):
+    return CashService(db).list_shifts(offset, limit, actor.id_usuario)
 
 
 @router.post("/shifts/{shift_id}/movements", response_model=CashMovementRead, status_code=status.HTTP_201_CREATED, summary="Registrar ingreso o egreso menor")
