@@ -32,7 +32,7 @@ class ReportService:
             supplier_products = (
                 select(PurchaseDetail.id_producto)
                 .join(Purchase, Purchase.id_compra == PurchaseDetail.id_compra)
-                .where(Purchase.id_proveedor == supplier_id)
+                .where(Purchase.id_proveedor == supplier_id, PurchaseDetail.cant_recibida > 0)
             )
             statement = statement.where(Product.id_producto.in_(supplier_products))
         parameters = self.db.get(GeneralParameter, 1)
@@ -134,6 +134,18 @@ class ReportService:
         ).all()
         payments = [{"medio_pago": method, "monto_recibido": money(amount or 0), "vuelto": money(change or 0)} for method, amount, change in payment_rows]
         expected = {row[0]: money(row[1] or 0) for row in payment_rows}
+        post_close_refunds = Decimal("0.00")
+        if shift.estado == "CERRADO" and shift.fecha_cierre is not None:
+            post_close_refunds = money(sum(
+                (
+                    movement.monto for movement in movements
+                    if movement.tipo_mov == "ANULACION"
+                    and movement.fecha_hora > shift.fecha_cierre
+                    and movement.fecha_hora.date() == shift.fecha_cierre.date()
+                ),
+                Decimal("0"),
+            ))
+        adjusted_expected_cash = money(shift.efectivo_esperado - post_close_refunds)
         cash_difference = money((shift.efectivo_contado or 0) - shift.efectivo_esperado) if shift.estado == "CERRADO" else None
         card_difference = money((shift.tarjeta_contada or 0) - expected.get("TARJETA", Decimal("0"))) if shift.estado == "CERRADO" else None
         transfer_difference = money((shift.transferencia_contada or 0) - expected.get("TRANSFERENCIA", Decimal("0"))) if shift.estado == "CERRADO" else None
@@ -146,6 +158,8 @@ class ReportService:
                 "fecha_cierre": shift.fecha_cierre,
                 "fondo_inicial": shift.fondo_inicial,
                 "efectivo_esperado": shift.efectivo_esperado,
+                "reversiones_efectivo_posteriores": post_close_refunds,
+                "efectivo_esperado_ajustado": adjusted_expected_cash,
                 "efectivo_contado": shift.efectivo_contado,
                 "tarjeta_esperada": expected.get("TARJETA", Decimal("0.00")),
                 "tarjeta_contada": shift.tarjeta_contada,
