@@ -495,15 +495,41 @@ class SalesService:
             ))
         payments = self.repo.payments(sale.id_venta)
         cash_refund = money(sum((p.monto - p.vuelto for p in payments if p.medio_pago == "EFECTIVO"), Decimal("0")))
-        if shift and shift.estado == "ABIERTO":
-            shift.efectivo_esperado = money(max(Decimal("0"), shift.efectivo_esperado - cash_refund))
+        cash_refund_recorded = False
         if shift and cash_refund > 0:
-            self.db.add(CashMovement(
-                id_turno=shift.id_turno, id_usuario=admin_id, tipo_mov="ANULACION",
-                monto=cash_refund, concepto=f"Reverso de efectivo por venta anulada {sale.num_secuencial}",
-            ))
+            same_day_closed_shift = (
+                shift.estado == "CERRADO"
+                and shift.fecha_cierre is not None
+                and shift.fecha_cierre.date() == date.today()
+                and sale.fecha_hora.date() == date.today()
+            )
+            if shift.estado == "ABIERTO":
+                shift.efectivo_esperado = money(max(Decimal("0"), shift.efectivo_esperado - cash_refund))
+                cash_refund_recorded = True
+            elif same_day_closed_shift:
+                cash_refund_recorded = True
+
+            if cash_refund_recorded:
+                self.db.add(CashMovement(
+                    id_turno=shift.id_turno, id_usuario=admin_id, tipo_mov="ANULACION",
+                    monto=cash_refund, concepto=f"Reverso de efectivo por venta anulada {sale.num_secuencial}",
+                ))
+
         sale.estado = "ANULADA"
-        record_audit(db=self.db, user_id=admin_id, entity="VENTA", action="ANULAR", old_value={"estado": "CONFIRMADA", "ticket": sale.num_secuencial}, new_value={"estado": "ANULADA"}, reason=data.motivo)
+        record_audit(
+            db=self.db,
+            user_id=admin_id,
+            entity="VENTA",
+            action="ANULAR",
+            old_value={"estado": "CONFIRMADA", "ticket": sale.num_secuencial},
+            new_value={
+                "estado": "ANULADA",
+                "reembolso_efectivo": str(cash_refund),
+                "reembolso_registrado_en_turno": cash_refund_recorded,
+                "reembolso_pendiente_de_caja_actual": bool(cash_refund > 0 and not cash_refund_recorded),
+            },
+            reason=data.motivo,
+        )
         self.db.commit()
         self.db.refresh(sale)
         return self._serialize(sale)
