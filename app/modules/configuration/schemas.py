@@ -1,4 +1,6 @@
 from decimal import Decimal
+from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -72,3 +74,16 @@ class GeneralParameterUpdate(BaseModel):
     max_desc_cajero: Decimal = Field(ge=0, le=100, max_digits=5, decimal_places=2)
     dias_alerta_caducidad: int = Field(ge=0, le=365)
     mensaje_pie_ticket: str | None = Field(default=None, max_length=180)
+
+
+class AuditLogRead(BaseModel):
+    id_auditoria: int
+    id_usuario: int
+    username: str
+    nombres: str
+    fecha_hora: datetime
+    entidad: str
+    accion: str
+    valor_anterior: Any | None
+    valor_nuevo: Any | None
+    motivo: str | None
