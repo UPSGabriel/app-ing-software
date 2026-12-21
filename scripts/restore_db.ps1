@@ -51,6 +51,11 @@ $User = if ($Values["POSTGRES_USER"]) { $Values["POSTGRES_USER"] } else { "sgm" 
 $ContainerPath = "/tmp/sgm_restore.dump"
 $ApiStopped = $false
 
+docker compose up -d db
+if ($LASTEXITCODE -ne 0) {
+    throw "No se pudo iniciar PostgreSQL para restaurar el respaldo."
+}
+
 try {
     docker compose stop api
     if ($LASTEXITCODE -ne 0) {
