@@ -1,12 +1,12 @@
 """Add sale-time cost and stronger uniqueness constraints.
 
-Revision ID: 0003_sale_cost_and_lot_constraints
+Revision ID: 0003_sale_cost_lot
 Revises: 0002_immutable_history
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0003_sale_cost_and_lot_constraints"
+revision = "0003_sale_cost_lot"
 down_revision = "0002_immutable_history"
 branch_labels = None
 depends_on = None
