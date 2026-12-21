@@ -96,11 +96,11 @@ La automatización reduce pasos manuales y evita instalar dependencias de Python
 
 **Respuesta obtenida (síntesis):**
 
-Se revisaron los registros de GitHub Actions y se corrigieron problemas de migraciones Alembic, inicialización de variables en recepción, dependencias de FastAPI y anotaciones de tipos en repositorios. Se completaron filtros y anulación de compras, dirección de clientes, etiquetas por lote y ordenamiento de reportes. Se añadieron pruebas automatizadas de recepción, FEFO, caja, cancelación y exportación.
+Se revisaron los registros de GitHub Actions y se corrigieron problemas de migraciones Alembic, inicialización de variables en recepción, dependencias de FastAPI y anotaciones de tipos en repositorios. Se completaron filtros y anulación de compras, dirección de clientes, etiquetas por lote, ordenamiento de reportes y consulta administrativa filtrable de auditoría. Se añadieron pruebas automatizadas de autenticación, recepción, FEFO, caja, rollback, auditoría y exportación.
 
 **Revisión crítica (menos de 100 palabras):**
 
-Las correcciones se contrastaron con los registros reales de CI y los requisitos RF-06, RF-07, RF-11, RF-21 y RF-24. Se conservaron las transacciones y la auditoría, y las nuevas migraciones verifican si las columnas o restricciones ya existen para evitar duplicarlas. Las pruebas de servicios usan una base SQLite aislada y CI valida migraciones PostgreSQL. Aún se requiere confirmar el resultado final de CI y realizar las pruebas de aceptación del grupo y periféricos físicos.
+Las correcciones se contrastaron con los registros reales de CI y los requisitos RF-06, RF-07, RF-11, RF-21, RF-24 y RNF-19. Se conservaron transacciones y auditoría; las migraciones verifican columnas y restricciones antes de crearlas. La CI final aprobó migraciones PostgreSQL 16, Ruff, 23 pruebas y construcción/arranque del contenedor Docker. Las pruebas de servicios usan SQLite aislada y la auditoría append-only se verifica en PostgreSQL. Siguen pendientes la aceptación del grupo, rendimiento, concurrencia de varias cajas, restauración cronometrada y periféricos físicos.
 
 ## Registro de revisión y responsabilidad
 
