@@ -59,6 +59,11 @@ def resume_sale(sale_id: int, db: DbSession, actor=Depends(require_permissions("
     return SalesService(db).resume(sale_id, actor.id_usuario)
 
 
+@router.post("/{sale_id}/cancel", response_model=SaleRead, summary="Cancelar borrador o venta en espera antes del cierre")
+def cancel_sale(sale_id: int, db: DbSession, actor=Depends(require_permissions("sales:write"))):
+    return SalesService(db).cancel_pending(sale_id, actor.id_usuario)
+
+
 @router.post("/{sale_id}/confirm", response_model=SaleRead, summary="Confirmar cobro y descontar inventario")
 def confirm_sale(sale_id: int, payload: SaleConfirm, db: DbSession, actor=Depends(require_permissions("sales:write"))):
     return SalesService(db).confirm(sale_id, payload, actor.id_usuario)
