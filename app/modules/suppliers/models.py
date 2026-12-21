@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, func
+from sqlalchemy import BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -26,7 +26,10 @@ class Supplier(Base):
 
 class Purchase(Base):
     __tablename__ = "compra"
-    __table_args__ = (CheckConstraint("subtotal >= 0 AND iva >= 0 AND total >= 0", name="purchase_amounts_nonnegative"),)
+    __table_args__ = (
+        CheckConstraint("subtotal >= 0 AND iva >= 0 AND total >= 0", name="purchase_amounts_nonnegative"),
+        UniqueConstraint("id_proveedor", "numero_factura", name="uq_compra_proveedor_documento"),
+    )
 
     id_compra: Mapped[int] = mapped_column(BIGINT_PK, primary_key=True, autoincrement=True)
     id_proveedor: Mapped[int] = mapped_column(ForeignKey("proveedor.id_proveedor", ondelete="RESTRICT"), nullable=False, index=True)
