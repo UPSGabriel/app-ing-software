@@ -433,11 +433,26 @@ class SalesService:
         ))
         if not movements:
             raise BusinessRuleError("No se encontró el historial de inventario de esta venta; no se puede anular automáticamente.")
-        for movement in movements:
-            lot = self.db.scalar(select(InventoryLot).where(InventoryLot.id_lote == movement.id_lote).with_for_update()) if movement.id_lote else None
-            product = self.db.scalar(select(Product).where(Product.id_producto == movement.id_producto).with_for_update())
+
+        product_ids = sorted({movement.id_producto for movement in movements})
+        products = {}
+        for product_id in product_ids:
+            product = self.db.scalar(select(Product).where(Product.id_producto == product_id).with_for_update())
             if product is None:
                 raise ResourceNotFoundError("Producto de la venta no encontrado.")
+            products[product_id] = product
+
+        lot_ids = sorted({movement.id_lote for movement in movements if movement.id_lote is not None})
+        lots = {}
+        for lot_id in lot_ids:
+            lot = self.db.scalar(select(InventoryLot).where(InventoryLot.id_lote == lot_id).with_for_update())
+            if lot is None:
+                raise ResourceNotFoundError("Lote de inventario de la venta no encontrado.")
+            lots[lot_id] = lot
+
+        for movement in movements:
+            product = products[movement.id_producto]
+            lot = lots.get(movement.id_lote) if movement.id_lote else None
             before = product.stock_actual
             if lot:
                 lot.cant_actual = quantity(lot.cant_actual + movement.cantidad)
