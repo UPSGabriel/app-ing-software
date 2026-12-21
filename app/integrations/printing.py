@@ -36,3 +36,6 @@ class LocalEscPosPrintAgent:
 
     def send_label(self, label: dict) -> dict:
         return self._send({"job_type": "PRODUCT_LABEL", "label": label})
+
+    def send_label_batch(self, labels: list[dict]) -> dict:
+        return self._send({"job_type": "PRODUCT_LABEL_BATCH", "labels": labels})
