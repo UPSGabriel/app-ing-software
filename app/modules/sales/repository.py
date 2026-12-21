@@ -1,4 +1,5 @@
 from datetime import date
+from typing import List
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -32,7 +33,7 @@ class SalesRepository:
         statement = statement.order_by(Sale.fecha_hora.desc()).offset(offset).limit(limit)
         return list(self.db.scalars(statement))
 
-    def active_promotions(self, on_date: date) -> list[Promotion]:
+    def active_promotions(self, on_date: date) -> List[Promotion]:
         statement = select(Promotion).where(
             Promotion.activa.is_(True),
             Promotion.fecha_inicio <= on_date,
