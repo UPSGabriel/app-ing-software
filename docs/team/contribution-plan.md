@@ -1,17 +1,15 @@
 # Plan de contribución del grupo
 
-## Estado
+## Integrantes registrados en la documentación del proyecto
 
-Este documento es una propuesta de distribución. Los nombres completos y usuarios de GitHub de los cuatro integrantes deben confirmarse antes de asignar Issues. Ninguna actividad se considera realizada hasta que el integrante la ejecute, abra un Pull Request y el grupo revise la evidencia.
-
-## Distribución propuesta
-
-| Integrante | Responsabilidad propuesta | Evidencia esperada |
+| Integrante | Usuario GitHub | Responsabilidad propuesta |
 |---|---|---|
-| Integrante 1 - Coordinación e integración | arquitectura, autenticación, configuración y revisión de integración | PR revisado, pruebas de seguridad y documentación |
-| Integrante 2 - Catálogo y proveedores | categorías, productos, proveedores y compras | PR con pruebas de validación y recepción |
-| Integrante 3 - Inventario y caja | lotes, alertas, ajustes, turnos y arqueo | PR con pruebas de stock y caja |
-| Integrante 4 - POS y reportes | ventas, promociones, pagos, clientes y reportes | PR con pruebas de transacciones y exportación |
+| Gabriel Alexander Córdova Solórzano | UPSGabriel | Coordinación técnica, integración, configuración, autenticación, CI y documentación |
+| Sebastián Aníbal Alvarado Muñoz | Pendiente de confirmar | Catálogo, proveedores y compras |
+| Juan Diego Torres Maldonado | Pendiente de confirmar | Inventario, lotes, caja y arqueo |
+| Daniel Alejandro Pacheco Ortega | Pendiente de confirmar | Ventas POS, clientes y reportes |
+
+La distribución es una propuesta inicial. Debe ser aprobada por el grupo y ajustada a la disponibilidad y aportes reales de cada integrante.
 
 ## Issues de GitHub
 
@@ -24,11 +22,21 @@ Este documento es una propuesta de distribución. Los nombres completos y usuari
 
 ## Reglas de colaboración
 
-1. Cada integrante debe usar su cuenta personal de GitHub.
-2. Trabajar en ramas separadas y no en main.
-3. Cada PR debe describir requisitos atendidos, pruebas ejecutadas y capturas cuando correspondan.
-4. El autor del PR no debe aprobar su propio cambio.
+1. Cada integrante debe compartir su usuario de GitHub para asignar Issues.
+2. Cada persona trabaja en su propia rama y abre un Pull Request.
+3. El PR debe indicar requisitos atendidos, pruebas ejecutadas y evidencia.
+4. El autor del PR no aprueba su propio cambio.
 5. No registrar como contribución un commit hecho por otra persona o por una herramienta.
 6. El coordinador revisa integración, conflictos y trazabilidad.
+7. Cada integrante debe poder explicar las reglas y decisiones de su módulo.
 
-**Pendiente para completar:** nombres de los tres compañeros, usuarios GitHub y asignación acordada por el grupo.
+## Estado actual de contribuciones
+
+La implementación inicial fue publicada desde la cuenta UPSGabriel en la rama feat/fastapi-backend y se mantiene en un PR en borrador. Las contribuciones individuales de los otros tres integrantes todavía no están registradas. No se debe presentar la distribución propuesta como si ya fueran aportes realizados.
+
+## Datos pendientes
+
+- Confirmar los usuarios GitHub de Sebastián, Juan y Daniel.
+- Aprobar la distribución de módulos.
+- Asignar Issues en GitHub.
+- Registrar PRs y commits individuales reales.

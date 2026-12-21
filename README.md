@@ -12,16 +12,24 @@ La decisión está registrada en docs/architecture/decisions/ADR-001-stack.md.
 
 El backend es un monolito modular con separación Model, Repository, Service y Router/Controller. Incluye configuración/RBAC, catálogo, proveedores/compras, inventario, POS, caja, clientes y reportes.
 
-Las ventas y recepciones usan transacciones PostgreSQL. El dinero se calcula con Decimal/NUMERIC. Los movimientos y la auditoría son de solo inserción; los turnos cerrados y comprobantes confirmados tienen protecciones en base de datos.
+Las ventas y recepciones usan transacciones PostgreSQL. El dinero se calcula con Decimal/NUMERIC. Los movimientos y la auditoría son de solo inserción; los turnos cerrados y comprobantes confirmados o cancelados tienen protecciones en base de datos.
 
-Consulta:
-- docs/architecture/overview.md
-- docs/requirements/traceability.md
-- docs/api/endpoints.md
-- docs/operations/manual.md
-- docs/testing/acceptance-plan.md
-- docs/team/contribution-plan.md
-- docs/ai/registro-uso-ia.md
+## Documentación
+
+- docs/architecture/overview.md — arquitectura y secuencia de venta.
+- docs/architecture/class-diagram.md — diagrama UML de clases y capas.
+- docs/architecture/data-model.md — diagrama ER y reglas de integridad.
+- docs/architecture/decisions/ADR-001-stack.md — decisión tecnológica.
+- docs/requirements/traceability.md — trazabilidad RF/RNF.
+- docs/api/endpoints.md — catálogo de endpoints.
+- docs/operations/manual-administrador.md — manual Administrador.
+- docs/operations/manual-cajero.md — manual Cajero.
+- docs/operations/manual-bodeguero.md — manual Bodeguero.
+- docs/operations/manual-instalacion.md — instalación, respaldo y restauración.
+- docs/operations/atajos-caja.md — propuesta de atajos POS.
+- docs/testing/acceptance-plan.md — plan de pruebas.
+- docs/team/contribution-plan.md — distribución del grupo.
+- docs/ai/registro-uso-ia.md — anexo de uso de IA.
 
 ## Requisitos
 
@@ -42,7 +50,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\start.ps1
 ~~~
 
-El script crea .env si no existe, construye PostgreSQL y FastAPI, aplica migraciones y prepara el Administrador inicial.
+El script crea .env con secretos locales aleatorios si no existe, construye PostgreSQL y FastAPI, aplica migraciones y prepara el Administrador inicial.
 
 - Swagger: http://localhost:8000/docs
 - ReDoc: http://localhost:8000/redoc
@@ -50,15 +58,15 @@ El script crea .env si no existe, construye PostgreSQL y FastAPI, aplica migraci
 
 ## Scripts Windows
 
-- scripts/start.ps1: inicia el sistema y crea el administrador inicial.
+- scripts/start.ps1: inicia el sistema y crea el Administrador inicial.
 - scripts/stop.ps1: detiene contenedores sin borrar datos.
 - scripts/logs.ps1: muestra registros.
-- scripts/test.ps1: ejecuta Pytest y Ruff.
-- scripts/backup_db.ps1: genera respaldo PostgreSQL.
+- scripts/test.ps1: aplica migraciones, ejecuta Pytest y Ruff.
+- scripts/backup_db.ps1: genera respaldo PostgreSQL en BACKUP_DIR.
 - scripts/restore_db.ps1: restaura respaldo con confirmación.
 - scripts/install_backup_task.ps1: programa respaldo diario a las 02:00.
 
-Los respaldos deben conservarse durante siete años. El objetivo de recuperación debe demostrarse con una restauración cronometrada; no se presume cumplido por tener un script.
+Los respaldos deben conservarse durante siete años. El objetivo de recuperación menor a 30 minutos debe demostrarse con una restauración cronometrada.
 
 ## Periféricos
 
@@ -70,4 +78,4 @@ Ejecutar .\scripts\test.ps1 con los contenedores activos. No subir .env, contras
 
 ## Estado
 
-La rama feat/fastapi-backend contiene una primera implementación amplia y su documentación. Debe permanecer en revisión hasta ejecutar pruebas, completar aceptación con el grupo y verificar periféricos y recuperación de respaldos.
+La rama feat/fastapi-backend contiene una implementación amplia y documentación de soporte. Debe permanecer en revisión hasta ejecutar pruebas, completar aceptación con el grupo y verificar periféricos, rendimiento, disponibilidad y recuperación de respaldos.
