@@ -1,6 +1,6 @@
 # Sistema de Gestión de Minimercado (SGM v1.0)
 
-Backend REST para un minimercado de un solo local en red LAN. El desarrollo sigue la SRS T02.01, la SDD T02.02 y la consigna de construcción T02.03.
+Backend REST para un minimercado de un solo local en red LAN. El desarrollo sigue la SRS T02.01, la SDD T02.02 y la consigna de construcción T02.03. Esta entrega cubre el backend: la interfaz visual POS, los atajos de teclado y la validación de periféricos físicos se deben completar/probar en el cliente correspondiente; Swagger es la interfaz disponible para validar esta API.
 
 ## Stack seleccionado
 
