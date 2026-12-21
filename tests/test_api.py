@@ -21,11 +21,14 @@ def test_openapi_exposes_all_business_modules() -> None:
     expected = [
         "/api/v1/auth/login",
         "/api/v1/catalog/products",
+        "/api/v1/catalog/products/lookup",
         "/api/v1/suppliers",
         "/api/v1/purchases",
         "/api/v1/inventory/alerts",
+        "/api/v1/inventory/products/{product_id}/label",
         "/api/v1/cash/shifts/open",
         "/api/v1/sales",
+        "/api/v1/sales/{sale_id}/ticket",
         "/api/v1/customers",
         "/api/v1/reports/inventory",
     ]
