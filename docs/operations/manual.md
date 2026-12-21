@@ -65,7 +65,7 @@ Una compra pendiente no aumenta existencias. El stock se incrementa por la canti
 1. Abrir turno en POST /api/v1/cash/shifts/open.
 2. Buscar producto por código de barras o nombre. El lector USB se comporta como teclado: el código leído se envía al endpoint de búsqueda.
 3. Crear borrador con POST /api/v1/sales.
-4. Si el cliente debe esperar, suspender el borrador con POST /api/v1/sales/{id}/suspend; recuperarlo con /resume.
+4. Si el cliente debe esperar, suspender el borrador con POST /api/v1/sales/{id}/suspend; recuperarlo con /resume. Si no se cobrará, cancelarlo con /cancel antes de cerrar el turno.
 5. Confirmar pago con POST /api/v1/sales/{id}/confirm. Se admiten pagos combinados; el vuelto se calcula sobre el efectivo.
 6. Consultar ticket con GET /api/v1/sales/{id}/ticket.
 7. Reimprimir como copia usando ?copy=true.
@@ -79,7 +79,7 @@ La confirmación descuenta stock por lotes FEFO. Si no existe stock suficiente, 
 - Registrar ingresos y egresos con concepto.
 - Al cierre, ingresar cantidades por denominación, tarjeta y transferencias.
 - Si existe diferencia, escribir una observación.
-- Un turno cerrado no se puede reabrir ni modificar.
+- Un turno cerrado no se puede reabrir ni modificar. Tampoco se permite cerrar mientras existan ventas en borrador o en espera: deben cobrarse o cancelarse primero.
 
 ## 9. Clientes y reportes
 
