@@ -1,6 +1,6 @@
 # Diagrama de clases y responsabilidades
 
-El diagrama muestra la separación exigida entre Controller/Router, Service, Repository y Model. Los routers traducen HTTP, los servicios aplican reglas, los repositorios encapsulan consultas y los modelos representan persistencia.
+El diagrama muestra la separación exigida entre Controller/Router, Service, Repository y Model. Los routers traducen HTTP, los servicios aplican reglas, los repositorios encapsulan consultas y los modelos representan persistencia. Los elementos Router se muestran como componentes conceptuales porque en FastAPI se implementan mediante funciones y APIRouter, no como clases Python.
 
 ~~~mermaid
 classDiagram
