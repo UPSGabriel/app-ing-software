@@ -57,6 +57,7 @@ class SaleDetail(Base):
     id_producto: Mapped[int] = mapped_column(ForeignKey("producto.id_producto", ondelete="RESTRICT"), nullable=False, index=True)
     cantidad: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False)
     precio_unit: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    costo_unit_snapshot: Mapped[Decimal] = mapped_column(Numeric(12, 4), default=Decimal("0.0000"), nullable=False)
     descuento: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
     subtotal: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     tarifa_iva: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("0.00"), nullable=False)

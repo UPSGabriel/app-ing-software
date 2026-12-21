@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Integer, Numeric, String, func
+from sqlalchemy import BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Integer, Numeric, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -11,7 +11,10 @@ BIGINT_PK = BigInteger().with_variant(Integer, "sqlite")
 
 class InventoryLot(Base):
     __tablename__ = "lote_inventario"
-    __table_args__ = (CheckConstraint("cant_actual >= 0", name="lot_quantity_nonnegative"),)
+    __table_args__ = (
+        CheckConstraint("cant_actual >= 0", name="lot_quantity_nonnegative"),
+        UniqueConstraint("id_producto", "numero_lote", name="uq_lote_producto_numero"),
+    )
 
     id_lote: Mapped[int] = mapped_column(Integer, primary_key=True)
     id_producto: Mapped[int] = mapped_column(ForeignKey("producto.id_producto", ondelete="RESTRICT"), nullable=False, index=True)

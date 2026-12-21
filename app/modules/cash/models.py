@@ -14,6 +14,7 @@ class CashShift(Base):
     __table_args__ = (
         CheckConstraint("fondo_inicial >= 0 AND efectivo_esperado >= 0", name="cash_shift_amounts_nonnegative"),
         Index("uq_caja_turno_abierto_por_caja", "numero_caja", unique=True, postgresql_where=text("estado = 'ABIERTO'")),
+        Index("uq_caja_turno_abierto_por_usuario", "id_usuario", unique=True, postgresql_where=text("estado = 'ABIERTO'")),
     )
 
     id_turno: Mapped[int] = mapped_column(Integer, primary_key=True)

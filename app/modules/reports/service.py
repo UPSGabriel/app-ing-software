@@ -83,7 +83,7 @@ class ReportService:
                 func.sum(SaleDetail.subtotal).label("ingreso_neto"),
                 func.sum(SaleDetail.descuento).label("descuentos"),
                 func.sum(SaleDetail.subtotal * SaleDetail.tarifa_iva / Decimal("100")).label("iva_estimado"),
-                Product.costo_unit,
+                func.sum(SaleDetail.cantidad * SaleDetail.costo_unit_snapshot).label("costo_mercaderia"),
             )
             .join(SaleDetail, SaleDetail.id_producto == Product.id_producto)
             .join(Sale, Sale.id_venta == SaleDetail.id_venta)
@@ -93,7 +93,7 @@ class ReportService:
                 Sale.fecha_hora >= datetime.combine(start_date, time.min),
                 Sale.fecha_hora <= datetime.combine(end_date, time.max),
             )
-            .group_by(Product.id_producto, Product.codigo_barras, Product.nombre, Category.nombre, Product.costo_unit)
+            .group_by(Product.id_producto, Product.codigo_barras, Product.nombre, Category.nombre)
             .order_by(func.sum(SaleDetail.cantidad).desc())
         )
         if category_id:
@@ -105,7 +105,7 @@ class ReportService:
         rows = []
         for row in self.db.execute(statement).all():
             revenue = money(row.ingreso_neto or 0)
-            estimated_cost = money((row.unidades or 0) * row.costo_unit)
+            cost = money(row.costo_mercaderia or 0)
             rows.append({
                 "id_producto": row.id_producto,
                 "codigo_barras": row.codigo_barras,
@@ -115,7 +115,8 @@ class ReportService:
                 "ingreso_neto": revenue,
                 "descuentos": money(row.descuentos or 0),
                 "iva_estimado": money(row.iva_estimado or 0),
-                "margen_bruto_estimado": money(revenue - estimated_cost),
+                "costo_mercaderia": cost,
+                "margen_bruto": money(revenue - cost),
             })
         return rows
 
@@ -132,6 +133,10 @@ class ReportService:
             .group_by(Payment.medio_pago)
         ).all()
         payments = [{"medio_pago": method, "monto_recibido": money(amount or 0), "vuelto": money(change or 0)} for method, amount, change in payment_rows]
+        expected = {row[0]: money(row[1] or 0) for row in payment_rows}
+        cash_difference = money((shift.efectivo_contado or 0) - shift.efectivo_esperado) if shift.estado == "CERRADO" else None
+        card_difference = money((shift.tarjeta_contada or 0) - expected.get("TARJETA", Decimal("0"))) if shift.estado == "CERRADO" else None
+        transfer_difference = money((shift.transferencia_contada or 0) - expected.get("TRANSFERENCIA", Decimal("0"))) if shift.estado == "CERRADO" else None
         return {
             "turno": {
                 "id_turno": shift.id_turno,
@@ -142,7 +147,14 @@ class ReportService:
                 "fondo_inicial": shift.fondo_inicial,
                 "efectivo_esperado": shift.efectivo_esperado,
                 "efectivo_contado": shift.efectivo_contado,
-                "diferencia": shift.diferencia,
+                "tarjeta_esperada": expected.get("TARJETA", Decimal("0.00")),
+                "tarjeta_contada": shift.tarjeta_contada,
+                "transferencia_esperada": expected.get("TRANSFERENCIA", Decimal("0.00")),
+                "transferencia_contada": shift.transferencia_contada,
+                "diferencia_efectivo": cash_difference,
+                "diferencia_tarjeta": card_difference,
+                "diferencia_transferencia": transfer_difference,
+                "diferencia_total": shift.diferencia,
                 "estado": shift.estado,
             },
             "pagos": payments,

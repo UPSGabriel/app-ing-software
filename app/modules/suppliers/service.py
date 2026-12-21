@@ -198,18 +198,32 @@ class PurchaseService:
                 raise ResourceNotFoundError("Producto asociado a la compra no encontrado.")
             if product.es_perecible and item.fecha_caducidad is None:
                 raise BusinessRuleError(f"El producto perecible {product.nombre} requiere fecha de caducidad.")
+            if item.fecha_caducidad and item.fecha_caducidad < date.today():
+                raise BusinessRuleError("No se puede recibir un lote vencido.")
             if item.fecha_caducidad and item.fecha_caducidad < purchase.fecha_compra:
                 raise BusinessRuleError("La fecha de caducidad no puede ser anterior a la compra.")
             before = product.stock_actual
-            lot = InventoryLot(
-                id_producto=product.id_producto,
-                numero_lote=item.numero_lote.strip(),
-                fecha_caducidad=item.fecha_caducidad,
-                cant_actual=received,
-                ubicacion=item.ubicacion.strip().upper(),
+            lot_number = item.numero_lote.strip()
+            location = item.ubicacion.strip().upper()
+            lot = self.db.scalar(
+                select(InventoryLot)
+                .where(InventoryLot.id_producto == product.id_producto, InventoryLot.numero_lote == lot_number)
+                .with_for_update()
             )
-            self.db.add(lot)
-            self.db.flush()
+            if lot:
+                if lot.fecha_caducidad != item.fecha_caducidad or lot.ubicacion != location:
+                    raise BusinessRuleError("El lote ya existe con una fecha de caducidad o ubicación diferente.")
+                lot.cant_actual = quantity(lot.cant_actual + received)
+            else:
+                lot = InventoryLot(
+                    id_producto=product.id_producto,
+                    numero_lote=lot_number,
+                    fecha_caducidad=item.fecha_caducidad,
+                    cant_actual=received,
+                    ubicacion=location,
+                )
+                self.db.add(lot)
+                self.db.flush()
             product.stock_actual = quantity(product.stock_actual + received)
             product.costo_unit = detail.costo_unit
             detail.cant_recibida = quantity(detail.cant_recibida + received)

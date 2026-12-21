@@ -27,8 +27,8 @@ Esta matriz relaciona los requisitos funcionales con el módulo y los servicios/
 | RF-21 Clientes | customers: cédula/RUC/pasaporte y consumidor final | Implementado; probar validadores |
 | RF-22 Historial/preferencias | customers.history: compras, gasto y categoría preferida | Implementado; probar datos |
 | RF-23 Reporte inventario | reports.inventory: CSV, XLSX y PDF | Implementado; revisar formato |
-| RF-24 Reporte ventas | reports.sales: fechas, categoría, producto, cajero, IVA y margen estimado | Implementado; validar cálculo de margen |
-| RF-25 Reporte caja | reports.cash-shifts: pagos, movimientos, tickets y diferencias | Implementado; validar anulaciones |
+| RF-24 Reporte ventas | reports.sales: fechas, categoría, producto, cajero, IVA y margen con costo histórico de venta | Implementado; validar cálculo |
+| RF-25 Reporte caja | reports.cash-shifts: pagos, movimientos, tickets y diferencias por medio | Implementado; validar anulaciones |
 | RF-26 Clientes frecuentes | reports.frequent-customers: visitas, monto, ticket y categoría preferida | Implementado; validar ranking |
 
 ## Requisitos no funcionales

@@ -189,6 +189,7 @@ class SalesService:
                 id_producto=product.id_producto,
                 cantidad=quantity(requested_quantity),
                 precio_unit=product.precio_venta,
+                costo_unit_snapshot=product.costo_unit,
                 descuento=Decimal("0.00"),
                 subtotal=money(requested_quantity * product.precio_venta),
                 tarifa_iva=product.tarifa_iva,
@@ -432,7 +433,7 @@ class SalesService:
         cash_refund = money(sum((p.monto - p.vuelto for p in payments if p.medio_pago == "EFECTIVO"), Decimal("0")))
         if shift and shift.estado == "ABIERTO":
             shift.efectivo_esperado = money(max(Decimal("0"), shift.efectivo_esperado - cash_refund))
-        elif shift and cash_refund > 0:
+        if shift and cash_refund > 0:
             self.db.add(CashMovement(
                 id_turno=shift.id_turno, id_usuario=admin_id, tipo_mov="ANULACION",
                 monto=cash_refund, concepto=f"Reverso de efectivo por venta anulada {sale.num_secuencial}",
