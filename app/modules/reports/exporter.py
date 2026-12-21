@@ -1,6 +1,7 @@
 import csv
 from io import BytesIO, StringIO
 from typing import Any
+from xml.sax.saxutils import escape
 
 from fastapi import Response
 from openpyxl import Workbook
@@ -14,6 +15,10 @@ def _cell(value: Any) -> str:
     if value is None:
         return ""
     return str(value)
+
+
+def _pdf_text(value: Any) -> str:
+    return escape(_cell(value)).replace("\\n", "<br/>")
 
 
 def export_rows(title: str, rows: list[dict], file_format: str, filename: str) -> Response:
@@ -51,14 +56,14 @@ def export_rows(title: str, rows: list[dict], file_format: str, filename: str) -
         page = landscape(A4) if rows and len(rows[0]) > 5 else A4
         document = SimpleDocTemplate(output, pagesize=page, rightMargin=24, leftMargin=24, topMargin=28, bottomMargin=28)
         styles = getSampleStyleSheet()
-        story = [Paragraph(title, styles["Title"])]
+        story = [Paragraph(_pdf_text(title), styles["Title"])]
         columns = list(rows[0].keys()) if rows else ["Mensaje"]
-        data = [[Paragraph(_cell(column), styles["BodyText"]) for column in columns]]
+        data = [[Paragraph(_pdf_text(column), styles["BodyText"]) for column in columns]]
         if rows:
             for row in rows:
-                data.append([Paragraph(_cell(row.get(column)), styles["BodyText"]) for column in columns])
+                data.append([Paragraph(_pdf_text(row.get(column)), styles["BodyText"]) for column in columns])
         else:
-            data.append([Paragraph("Sin registros para los filtros seleccionados.", styles["BodyText"])])
+            data.append([Paragraph(_pdf_text("Sin registros para los filtros seleccionados."), styles["BodyText"])])
         table = Table(data, repeatRows=1)
         table.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1f3a5f")),
