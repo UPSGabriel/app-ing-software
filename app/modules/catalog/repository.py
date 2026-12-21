@@ -12,10 +12,11 @@ class CategoryRepository:
         return self.db.get(Category, category_id)
 
     def get_by_name(self, name: str) -> Category | None:
-        return self.db.scalar(select(Category).where(Category.name == name))
+        return self.db.scalar(select(Category).where(Category.nombre == name))
 
     def list(self, offset: int = 0, limit: int = 100) -> list[Category]:
-        return list(self.db.scalars(select(Category).order_by(Category.name).offset(offset).limit(limit)))
+        statement = select(Category).order_by(Category.nombre).offset(offset).limit(limit)
+        return list(self.db.scalars(statement))
 
     def add(self, category: Category) -> Category:
         self.db.add(category)
@@ -31,12 +32,23 @@ class ProductRepository:
         return self.db.get(Product, product_id)
 
     def get_by_barcode(self, barcode: str) -> Product | None:
-        return self.db.scalar(select(Product).where(Product.barcode == barcode))
+        return self.db.scalar(select(Product).where(Product.codigo_barras == barcode))
 
-    def list(self, offset: int = 0, limit: int = 100) -> list[Product]:
-        return list(self.db.scalars(select(Product).order_by(Product.name).offset(offset).limit(limit)))
+    def list(self, offset: int = 0, limit: int = 100, active_only: bool = True) -> list[Product]:
+        statement = select(Product)
+        if active_only:
+            statement = statement.where(Product.activo.is_(True))
+        statement = statement.order_by(Product.nombre).offset(offset).limit(limit)
+        return list(self.db.scalars(statement))
 
     def add(self, product: Product) -> Product:
         self.db.add(product)
         self.db.flush()
         return product
+
+    def has_active_products(self, category_id: int) -> bool:
+        statement = select(Product.id_producto).where(
+            Product.id_categoria == category_id,
+            Product.activo.is_(True),
+        ).limit(1)
+        return self.db.scalar(statement) is not None
