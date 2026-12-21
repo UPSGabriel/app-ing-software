@@ -27,8 +27,8 @@ erDiagram
     USUARIO ||--o{ CAJA_TURNO : abre
     CAJA_TURNO ||--o{ MOVIMIENTO_CAJA : registra
     USUARIO ||--o{ MOVIMIENTO_CAJA : ejecuta
-    PROMOCION ||--o{ PROMOCION_PRODUCTOO : aplica
-    PRODUCTO ||--o{ PROMOCION_PRODUCTOO : participa
+    PROMOCION ||--o{ PROMOCION_PRODUCTO : aplica
+    PRODUCTO ||--o{ PROMOCION_PRODUCTO : participa
 
     ROL {
         int id_rol PK
@@ -76,6 +76,7 @@ erDiagram
         string numero_factura
         decimal total
         string estado
+        UK id_proveedor_numero_factura
     }
     DETALLE_COMPRA {
         int id_det_compra PK
@@ -102,8 +103,12 @@ erDiagram
     }
     CLIENTE {
         int id_cliente PK
+        string tipo_doc
         string identificacion UK
         string nombres_razon_social
+        string telefono
+        string direccion
+        string correo
     }
     PROMOCION {
         int id_promocion PK
@@ -112,7 +117,7 @@ erDiagram
         date fecha_inicio
         date fecha_fin
     }
-    PROMOCION_PRODUCTOO {
+    PROMOCION_PRODUCTO {
         int id_promocion PK, FK
         int id_producto PK, FK
         decimal cant_minima
@@ -185,4 +190,4 @@ erDiagram
 
 ## Extensiones respecto del modelo conceptual
 
-SESION_USUARIO implementa revocación y expiración de tokens. PROMOCION_PRODUCTOO representa la relación muchos-a-muchos entre promociones y productos. costo_unit_snapshot guarda el costo del producto al momento del cobro para que el margen histórico no cambie cuando varíe el costo de compra. PARAMETRO_GENERAL conserva valores que el Administrador puede modificar sin recompilar el backend.
+SESION_USUARIO implementa revocación y expiración de tokens. PROMOCION_PRODUCTO representa la relación muchos-a-muchos entre promociones y productos. costo_unit_snapshot guarda el costo del producto al momento del cobro para que el margen histórico no cambie cuando varíe el costo de compra. PARAMETRO_GENERAL conserva valores que el Administrador puede modificar sin recompilar el backend.
