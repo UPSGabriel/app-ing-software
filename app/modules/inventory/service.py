@@ -1,3 +1,4 @@
+from datetime import date
 from uuid import uuid4
 
 from sqlalchemy import select
@@ -93,14 +94,31 @@ class InventoryService:
         if data.tipo == "SALIDA" and before < amount:
             raise BusinessRuleError("El ajuste dejaría el inventario por debajo de cero.")
         if data.tipo == "ENTRADA":
-            lot = InventoryLot(
-                id_producto=product.id_producto,
-                numero_lote=f"AJ-{product.id_producto}-{uuid4().hex[:8].upper()}",
-                cant_actual=amount,
-                ubicacion="AJUSTE",
+            if product.es_perecible and data.fecha_caducidad is None:
+                raise BusinessRuleError("El ingreso de un producto perecible requiere fecha de caducidad.")
+            if data.fecha_caducidad and data.fecha_caducidad < date.today():
+                raise BusinessRuleError("No se puede ingresar un lote vencido.")
+            lot_number = data.numero_lote.strip() if data.numero_lote else f"AJ-{product.id_producto}-{uuid4().hex[:8].upper()}"
+            location = data.ubicacion.strip().upper()
+            lot = self.db.scalar(
+                select(InventoryLot)
+                .where(InventoryLot.id_producto == product.id_producto, InventoryLot.numero_lote == lot_number)
+                .with_for_update()
             )
-            self.db.add(lot)
-            self.db.flush()
+            if lot:
+                if lot.fecha_caducidad != data.fecha_caducidad or lot.ubicacion != location:
+                    raise BusinessRuleError("El lote ya existe con una fecha de caducidad o ubicación diferente.")
+                lot.cant_actual = quantity(lot.cant_actual + amount)
+            else:
+                lot = InventoryLot(
+                    id_producto=product.id_producto,
+                    numero_lote=lot_number,
+                    fecha_caducidad=data.fecha_caducidad,
+                    cant_actual=amount,
+                    ubicacion=location,
+                )
+                self.db.add(lot)
+                self.db.flush()
             product.stock_actual = quantity(before + amount)
             self.db.add(InventoryMovement(
                 id_producto=product.id_producto, id_lote=lot.id_lote, id_usuario=actor_id,
