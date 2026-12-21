@@ -27,6 +27,7 @@ services:
     env_file:
       - .env
     environment:
+      TZ: America/Guayaquil
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sgm}:${POSTGRES_PASSWORD:-sgm_dev_password}@db:5432/${POSTGRES_DB:-sgm_db}
     depends_on:
       db:
