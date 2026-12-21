@@ -236,6 +236,9 @@ class SalesService:
             raise ResourceNotFoundError("Venta no encontrada.")
         if sale.id_usuario != user_id or sale.estado != "BORRADOR":
             raise BusinessRuleError("Solo se puede suspender un borrador propio.")
+        shift = self.db.scalar(select(CashShift).where(CashShift.id_turno == sale.id_turno).with_for_update())
+        if shift is None or shift.estado != "ABIERTO":
+            raise BusinessRuleError("No se puede suspender una venta fuera de un turno abierto.")
         sale.estado = "EN_ESPERA"
         sale.nota_espera = data.nota
         record_audit(db=self.db, user_id=user_id, entity="VENTA", action="SUSPENDER", new_value={"id_venta": sale.id_venta, "nota": data.nota})
@@ -249,8 +252,34 @@ class SalesService:
             raise ResourceNotFoundError("Venta no encontrada.")
         if sale.id_usuario != user_id or sale.estado != "EN_ESPERA":
             raise BusinessRuleError("La venta no está en espera o no pertenece al usuario.")
+        shift = self.db.scalar(select(CashShift).where(CashShift.id_turno == sale.id_turno).with_for_update())
+        if shift is None or shift.estado != "ABIERTO":
+            raise BusinessRuleError("No se puede recuperar una venta fuera de un turno abierto.")
         sale.estado = "BORRADOR"
         record_audit(db=self.db, user_id=user_id, entity="VENTA", action="RECUPERAR", new_value={"id_venta": sale.id_venta})
+        self.db.commit()
+        self.db.refresh(sale)
+        return self._serialize(sale)
+
+    def cancel_pending(self, sale_id: int, user_id: int) -> dict:
+        sale = self.repo.get(sale_id, lock=True)
+        if sale is None:
+            raise ResourceNotFoundError("Venta no encontrada.")
+        if sale.id_usuario != user_id or sale.estado not in {"BORRADOR", "EN_ESPERA"}:
+            raise BusinessRuleError("Solo puede cancelar borradores o ventas en espera de su propio turno.")
+        shift = self.db.scalar(select(CashShift).where(CashShift.id_turno == sale.id_turno).with_for_update())
+        if shift is None or shift.estado != "ABIERTO":
+            raise BusinessRuleError("La venta solo puede cancelarse durante su turno abierto.")
+        sale.estado = "CANCELADA"
+        record_audit(
+            db=self.db,
+            user_id=user_id,
+            entity="VENTA",
+            action="CANCELAR_BORRADOR",
+            old_value={"estado": "BORRADOR/EN_ESPERA"},
+            new_value={"id_venta": sale.id_venta, "estado": "CANCELADA"},
+            reason="Cancelación de venta no cobrada antes del cierre de caja.",
+        )
         self.db.commit()
         self.db.refresh(sale)
         return self._serialize(sale)
