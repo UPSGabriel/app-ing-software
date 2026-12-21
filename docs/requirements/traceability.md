@@ -16,7 +16,7 @@ Esta matriz relaciona los requisitos funcionales con el módulo y los servicios/
 | RF-10 Ajustes y mermas | inventory.adjust: autorización administrativa y auditoría | Implementado; probar stock |
 | RF-11 Etiquetas | inventory: datos de etiqueta y envío ESC/POS | API lista; periférico pendiente |
 | RF-12 Búsqueda POS | catalog.products.lookup por código o nombre; cantidad decimal | Implementado; probar lector HID |
-| RF-13 Ventas en espera | sales: suspender y recuperar borradores | Implementado; probar propiedad |
+| RF-13 Ventas en espera | sales: suspender, recuperar y cancelar borradores antes del cierre | Implementado; probar mismo turno y bloqueo de cierre |
 | RF-14 Promociones y descuentos | sales: 2x1, 3x2, porcentaje, combo y autorización | Implementado; probar escenarios |
 | RF-15 Comprobante | secuencial, IVA, pagos, vuelto y reimpresión COPIA | API lista; impresión física pendiente |
 | RF-16 Anulación | sales.void: motivo, reverso de stock y auditoría | Implementado; probar flujo |
