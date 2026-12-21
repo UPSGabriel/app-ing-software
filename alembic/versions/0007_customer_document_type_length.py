@@ -7,7 +7,7 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = "0007_customer_document_type_length"
+revision = "0007_customer_doc_len"
 down_revision = "0006_customer_address"
 branch_labels = None
 depends_on = None
