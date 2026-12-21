@@ -1,5 +1,6 @@
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
@@ -13,6 +14,8 @@ from app.modules.customers.models import Customer
 from app.modules.inventory.models import InventoryLot
 from app.modules.sales.models import Payment, Sale, SaleDetail
 from app.modules.suppliers.models import Purchase, PurchaseDetail
+
+LOCAL_TIMEZONE = ZoneInfo("America/Guayaquil")
 
 
 class ReportService:
@@ -70,7 +73,7 @@ class ReportService:
             })
         return rows
 
-    def sales(self, start_date: date, end_date: date, category_id: int | None = None, product_id: int | None = None, user_id: int | None = None) -> list[dict]:
+    def sales(self, start_date: date, end_date: date, category_id: int | None = None, product_id: int | None = None, user_id: int | None = None, order_by: str = "UNIDADES") -> list[dict]:
         if end_date < start_date:
             raise BusinessRuleError("La fecha final no puede ser anterior a la inicial.")
         statement = (
@@ -82,7 +85,7 @@ class ReportService:
                 func.sum(SaleDetail.cantidad).label("unidades"),
                 func.sum(SaleDetail.subtotal).label("ingreso_neto"),
                 func.sum(SaleDetail.descuento).label("descuentos"),
-                func.sum(SaleDetail.subtotal * SaleDetail.tarifa_iva / Decimal("100")).label("iva_estimado"),
+                func.sum(func.round(SaleDetail.subtotal * SaleDetail.tarifa_iva / Decimal("100"), 2)).label("iva_estimado"),
                 func.sum(SaleDetail.cantidad * SaleDetail.costo_unit_snapshot).label("costo_mercaderia"),
             )
             .join(SaleDetail, SaleDetail.id_producto == Product.id_producto)
@@ -90,12 +93,15 @@ class ReportService:
             .join(Category, Category.id_categoria == Product.id_categoria)
             .where(
                 Sale.estado == "CONFIRMADA",
-                Sale.fecha_hora >= datetime.combine(start_date, time.min),
-                Sale.fecha_hora <= datetime.combine(end_date, time.max),
+                Sale.fecha_hora >= datetime.combine(start_date, time.min, tzinfo=LOCAL_TIMEZONE),
+                Sale.fecha_hora <= datetime.combine(end_date, time.max, tzinfo=LOCAL_TIMEZONE),
             )
             .group_by(Product.id_producto, Product.codigo_barras, Product.nombre, Category.nombre)
-            .order_by(func.sum(SaleDetail.cantidad).desc())
         )
+        if order_by == "INGRESOS":
+            statement = statement.order_by(func.sum(SaleDetail.subtotal).desc())
+        else:
+            statement = statement.order_by(func.sum(SaleDetail.cantidad).desc())
         if category_id:
             statement = statement.where(Product.id_categoria == category_id)
         if product_id:
@@ -199,8 +205,8 @@ class ReportService:
             .where(
                 Customer.consumidor_final.is_(False),
                 Sale.estado == "CONFIRMADA",
-                Sale.fecha_hora >= datetime.combine(start_date, time.min),
-                Sale.fecha_hora <= datetime.combine(end_date, time.max),
+                Sale.fecha_hora >= datetime.combine(start_date, time.min, tzinfo=LOCAL_TIMEZONE),
+                Sale.fecha_hora <= datetime.combine(end_date, time.max, tzinfo=LOCAL_TIMEZONE),
             )
             .group_by(Customer.id_cliente, Customer.identificacion, Customer.nombres_razon_social)
         )
