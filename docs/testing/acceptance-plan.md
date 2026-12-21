@@ -37,6 +37,9 @@ Las pruebas automatizadas se ejecutan dentro del contenedor contra PostgreSQL. L
 | T-20 | Exportar reporte a CSV/XLSX/PDF | Archivo abre y conserva columnas y valores |
 | T-21 | Imprimir ticket/etiqueta con agente disponible | Agente confirma recepción del trabajo |
 | T-22 | Imprimir sin agente configurado | API devuelve 503 sin afirmar impresión exitosa |
+| T-23 | Cajero consulta venta o turno de otro cajero | API responde 404 o no incluye registros ajenos |
+| T-24 | Registrar cantidad fraccionaria para producto por unidad | Operación rechazada; kg y litro sí aceptan fracciones |
+| T-25 | Recibir dos veces el mismo lote con fecha/ubicación distinta | Operación rechazada y stock sin cambios |
 
 ## Pruebas no funcionales
 
