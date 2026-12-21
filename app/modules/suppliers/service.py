@@ -47,7 +47,14 @@ class SupplierService:
         if supplier is None:
             raise ResourceNotFoundError("Proveedor no encontrado.")
         old = {"razon_social": supplier.razon_social, "activo": supplier.activo}
-        for key, value in data.model_dump(exclude_unset=True).items():
+        values = data.model_dump(exclude_unset=True)
+        if values.get("ruc"):
+            if not validate_ecuadorian_ruc(values["ruc"]):
+                raise BusinessRuleError("El RUC ecuatoriano no es válido.")
+            duplicate = self.suppliers.by_ruc(values["ruc"])
+            if duplicate and duplicate.id_proveedor != supplier_id:
+                raise BusinessRuleError("El RUC ya está registrado por otro proveedor.")
+        for key, value in values.items():
             if value is not None:
                 setattr(supplier, key, value)
         record_audit(db=self.db, user_id=actor_id, entity="PROVEEDOR", action="ACTUALIZAR", old_value=old, new_value={"razon_social": supplier.razon_social, "activo": supplier.activo})
@@ -179,7 +186,11 @@ class PurchaseService:
             detail.id_compra = purchase.id_compra
             self.db.add(detail)
         record_audit(db=self.db, user_id=actor_id, entity="COMPRA", action="CREAR", new_value={"id_compra": purchase.id_compra, "numero_factura": purchase.numero_factura, "total": str(purchase.total)})
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise BusinessRuleError("El documento ya fue registrado para este proveedor.") from exc
         self.db.refresh(purchase)
         return self._serialize(purchase)
 
