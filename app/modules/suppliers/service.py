@@ -119,12 +119,17 @@ class PurchaseService:
         start_date: date | None = None,
         end_date: date | None = None,
         product_id: int | None = None,
+        status: str | None = None,
+        document: str | None = None,
         offset: int = 0,
         limit: int = 100,
     ) -> list[dict]:
         if start_date and end_date and end_date < start_date:
             raise BusinessRuleError("La fecha final no puede ser anterior a la inicial.")
-        purchases = self.repo.list(supplier_id, start_date, end_date, product_id, offset, limit)
+        allowed_statuses = {"PEDIDO", "RECIBIDA_PARCIAL", "COMPLETADA", "ANULADA"}
+        if status is not None and status not in allowed_statuses:
+            raise BusinessRuleError("El estado de compra no es válido.")
+        purchases = self.repo.list(supplier_id, start_date, end_date, product_id, status, document, offset, limit)
         return [self._serialize(p) for p in purchases]
 
     def get(self, purchase_id: int) -> dict:
@@ -137,9 +142,10 @@ class PurchaseService:
         supplier = self.db.get(Supplier, data.id_proveedor)
         if supplier is None or not supplier.activo:
             raise BusinessRuleError("El proveedor no existe o está inactivo.")
+        invoice_number = data.numero_factura.strip()
         duplicate = self.db.scalar(select(Purchase).where(
             Purchase.id_proveedor == data.id_proveedor,
-            Purchase.numero_factura == data.numero_factura,
+            Purchase.numero_factura == invoice_number,
         ))
         if duplicate:
             raise BusinessRuleError("Ese número de documento ya está registrado para el proveedor.")
@@ -172,7 +178,7 @@ class PurchaseService:
         purchase = Purchase(
             id_proveedor=data.id_proveedor,
             id_usuario=actor_id,
-            numero_factura=data.numero_factura.strip(),
+            numero_factura=invoice_number,
             fecha_compra=data.fecha_compra,
             subtotal=money(subtotal),
             iva=money(iva_total),
@@ -180,17 +186,43 @@ class PurchaseService:
             estado="PEDIDO",
             observacion=data.observacion,
         )
-        self.db.add(purchase)
-        self.db.flush()
-        for detail in detail_rows:
-            detail.id_compra = purchase.id_compra
-            self.db.add(detail)
-        record_audit(db=self.db, user_id=actor_id, entity="COMPRA", action="CREAR", new_value={"id_compra": purchase.id_compra, "numero_factura": purchase.numero_factura, "total": str(purchase.total)})
         try:
+            self.db.add(purchase)
+            self.db.flush()
+            for detail in detail_rows:
+                detail.id_compra = purchase.id_compra
+                self.db.add(detail)
+            record_audit(db=self.db, user_id=actor_id, entity="COMPRA", action="CREAR", new_value={"id_compra": purchase.id_compra, "numero_factura": purchase.numero_factura, "total": str(purchase.total)})
             self.db.commit()
         except IntegrityError as exc:
             self.db.rollback()
             raise BusinessRuleError("El documento ya fue registrado para este proveedor.") from exc
+        self.db.refresh(purchase)
+        return self._serialize(purchase)
+
+    def cancel(self, purchase_id: int, reason: str, actor_id: int) -> dict:
+        purchase = self.repo.get(purchase_id, lock=True)
+        if purchase is None:
+            raise ResourceNotFoundError("Compra no encontrada.")
+        if purchase.estado not in {"PEDIDO", "RECIBIDA_PARCIAL"}:
+            raise BusinessRuleError("Solo se pueden anular pedidos pendientes o con recepción parcial.")
+        details = self.repo.details(purchase_id, lock=True)
+        received = [
+            {"id_det_compra": detail.id_det_compra, "id_producto": detail.id_producto, "cantidad_recibida": str(detail.cant_recibida)}
+            for detail in details if detail.cant_recibida > 0
+        ]
+        previous_status = purchase.estado
+        purchase.estado = "ANULADA"
+        record_audit(
+            db=self.db,
+            user_id=actor_id,
+            entity="COMPRA",
+            action="ANULAR",
+            old_value={"estado": previous_status},
+            new_value={"id_compra": purchase_id, "estado": "ANULADA", "recepciones_conservadas": received},
+            reason=reason,
+        )
+        self.db.commit()
         self.db.refresh(purchase)
         return self._serialize(purchase)
 
