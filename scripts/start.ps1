@@ -4,27 +4,54 @@ Set-Location $ProjectRoot
 
 Write-Host "=== Sistema de Gestión de Minimercado ===" -ForegroundColor Cyan
 
-if (-not (Test-Path ".env")) {
-    Copy-Item ".env.example" ".env"
-
-    $SecretBytes = New-Object byte[] 48
-    $PasswordBytes = New-Object byte[] 24
+function New-RandomHex([int]$ByteCount) {
+    $Bytes = New-Object byte[] $ByteCount
     $Generator = [System.Security.Cryptography.RandomNumberGenerator]::Create()
     try {
-        $Generator.GetBytes($SecretBytes)
-        $Generator.GetBytes($PasswordBytes)
+        $Generator.GetBytes($Bytes)
     }
     finally {
         $Generator.Dispose()
     }
-    $SecretKey = [System.BitConverter]::ToString($SecretBytes).Replace("-", "")
-    $DatabasePassword = [System.BitConverter]::ToString($PasswordBytes).Replace("-", "")
+    return [System.BitConverter]::ToString($Bytes).Replace("-", "")
+}
 
-    $Environment = Get-Content ".env" -Raw
-    $Environment = [regex]::Replace($Environment, '(?m)^SECRET_KEY=.*$', "SECRET_KEY=$SecretKey")
-    $Environment = [regex]::Replace($Environment, '(?m)^POSTGRES_PASSWORD=.*$', "POSTGRES_PASSWORD=$DatabasePassword")
+if (-not (Test-Path ".env")) {
+    Copy-Item ".env.example" ".env"
+}
+
+$Environment = Get-Content ".env" -Raw
+$SecretMatch = [regex]::Match($Environment, '(?m)^SECRET_KEY=(.*)$')
+$PasswordMatch = [regex]::Match($Environment, '(?m)^POSTGRES_PASSWORD=(.*)$')
+$SecretValue = if ($SecretMatch.Success) { $SecretMatch.Groups[1].Value.Trim() } else { "" }
+$PasswordValue = if ($PasswordMatch.Success) { $PasswordMatch.Groups[1].Value.Trim() } else { "" }
+$SecretsChanged = $false
+
+if ([string]::IsNullOrWhiteSpace($SecretValue) -or $SecretValue -eq "change-this-development-secret-before-deployment" -or $SecretValue.Length -lt 32) {
+    $SecretKey = New-RandomHex 48
+    if ($SecretMatch.Success) {
+        $Environment = [regex]::Replace($Environment, '(?m)^SECRET_KEY=.*$', "SECRET_KEY=$SecretKey")
+    }
+    else {
+        $Environment += "`r`nSECRET_KEY=$SecretKey"
+    }
+    $SecretsChanged = $true
+}
+
+if ([string]::IsNullOrWhiteSpace($PasswordValue) -or $PasswordValue -eq "sgm_dev_password" -or $PasswordValue.Length -lt 24) {
+    $DatabasePassword = New-RandomHex 24
+    if ($PasswordMatch.Success) {
+        $Environment = [regex]::Replace($Environment, '(?m)^POSTGRES_PASSWORD=.*$', "POSTGRES_PASSWORD=$DatabasePassword")
+    }
+    else {
+        $Environment += "`r`nPOSTGRES_PASSWORD=$DatabasePassword"
+    }
+    $SecretsChanged = $true
+}
+
+if ($SecretsChanged) {
     Set-Content -Path ".env" -Value $Environment -Encoding ASCII
-    Write-Host "Se creó .env con secretos aleatorios locales." -ForegroundColor Yellow
+    Write-Host "Se generaron secretos locales aleatorios en .env." -ForegroundColor Yellow
 }
 
 docker compose version | Out-Null
