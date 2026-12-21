@@ -87,7 +87,7 @@ class SalesService:
         if admin is None or not admin.activo or not verify_password(password, admin.password_hash):
             raise BusinessRuleError("Las credenciales de autorización no son válidas.")
         role = self.db.get(Role, admin.id_rol)
-        if role is None or role.nombre != "ADMINISTRADOR":
+        if role is None or not role.activo or role.nombre != "ADMINISTRADOR":
             raise BusinessRuleError("Solo un Administrador puede autorizar este descuento.")
         return True
 
@@ -192,7 +192,7 @@ class SalesService:
         aggregated_items: dict[int, Decimal] = {}
         for item in data.items:
             aggregated_items[item.id_producto] = aggregated_items.get(item.id_producto, Decimal("0")) + item.cantidad
-        for product_id, requested_quantity in aggregated_items.items():
+        for product_id, requested_quantity in sorted(aggregated_items.items()):
             product = self.db.scalar(select(Product).where(Product.id_producto == product_id).with_for_update())
             if product is None or not product.activo:
                 raise BusinessRuleError(f"El producto {product_id} no existe o está inactivo.")
