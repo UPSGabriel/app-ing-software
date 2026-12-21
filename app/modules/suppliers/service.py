@@ -205,6 +205,7 @@ class PurchaseService:
         if len(item_ids) != len(set(item_ids)):
             raise BusinessRuleError("No repita el mismo detalle dentro de una recepción.")
         changes = []
+        affected_products: dict[int, Product] = {}
         ordered_items = sorted(
             data.items,
             key=lambda item: details[item.id_det_compra].id_producto if item.id_det_compra in details else -1,
