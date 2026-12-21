@@ -7,10 +7,12 @@ from app.core.exceptions import BusinessRuleError, ResourceNotFoundError
 from app.modules.health.router import router as health_router
 from app.modules.catalog.router import router as catalog_router
 from app.modules.configuration.router import router as configuration_router
+from app.modules.suppliers.router import router as suppliers_router
+from app.modules.inventory.router import router as inventory_router
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.2.0",
+    version="0.3.0",
     description="API REST del Sistema de Gestión de Minimercado (SGM v1.0), para operación local en red LAN.",
     docs_url="/docs",
     redoc_url="/redoc",
@@ -28,6 +30,8 @@ app.add_middleware(
 app.include_router(health_router, prefix=settings.api_v1_prefix)
 app.include_router(configuration_router, prefix=settings.api_v1_prefix)
 app.include_router(catalog_router, prefix=settings.api_v1_prefix)
+app.include_router(suppliers_router, prefix=settings.api_v1_prefix)
+app.include_router(inventory_router, prefix=settings.api_v1_prefix)
 
 
 @app.exception_handler(BusinessRuleError)
@@ -42,4 +46,4 @@ async def resource_not_found_handler(request: Request, exc: ResourceNotFoundErro
 
 @app.get("/", tags=["Sistema"], summary="Información de la API")
 def root() -> dict[str, str]:
-    return {"name": settings.app_name, "version": "0.2.0", "docs": "/docs"}
+    return {"name": settings.app_name, "version": "0.3.0", "docs": "/docs"}

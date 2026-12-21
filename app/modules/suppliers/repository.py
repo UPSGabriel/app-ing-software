@@ -1,0 +1,42 @@
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.modules.suppliers.models import Purchase, PurchaseDetail, Supplier
+
+
+class SupplierRepository:
+    def __init__(self, db: Session) -> None:
+        self.db = db
+
+    def get(self, supplier_id: int) -> Supplier | None:
+        return self.db.get(Supplier, supplier_id)
+
+    def by_ruc(self, ruc: str) -> Supplier | None:
+        return self.db.scalar(select(Supplier).where(Supplier.ruc == ruc))
+
+    def list(self, offset: int = 0, limit: int = 100) -> list[Supplier]:
+        statement = select(Supplier).order_by(Supplier.razon_social).offset(offset).limit(limit)
+        return list(self.db.scalars(statement))
+
+
+class PurchaseRepository:
+    def __init__(self, db: Session) -> None:
+        self.db = db
+
+    def get(self, purchase_id: int, lock: bool = False) -> Purchase | None:
+        statement = select(Purchase).where(Purchase.id_compra == purchase_id)
+        if lock:
+            statement = statement.with_for_update()
+        return self.db.scalar(statement)
+
+    def details(self, purchase_id: int, lock: bool = False) -> list[PurchaseDetail]:
+        statement = select(PurchaseDetail).where(PurchaseDetail.id_compra == purchase_id).order_by(PurchaseDetail.id_det_compra)
+        if lock:
+            statement = statement.with_for_update()
+        return list(self.db.scalars(statement))
+
+    def list(self, supplier_id: int | None = None, offset: int = 0, limit: int = 100) -> list[Purchase]:
+        statement = select(Purchase).order_by(Purchase.fecha_compra.desc(), Purchase.id_compra.desc())
+        if supplier_id:
+            statement = statement.where(Purchase.id_proveedor == supplier_id)
+        return list(self.db.scalars(statement.offset(offset).limit(limit)))

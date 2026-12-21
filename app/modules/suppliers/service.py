@@ -1,0 +1,208 @@
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.audit import record_audit
+from app.core.exceptions import BusinessRuleError, ResourceNotFoundError
+from app.core.money import money, quantity, unit_cost
+from app.core.validators import validate_ecuadorian_ruc
+from app.modules.catalog.models import Product
+from app.modules.configuration.models import GeneralParameter
+from app.modules.inventory.models import InventoryLot, InventoryMovement
+from app.modules.suppliers.models import Purchase, PurchaseDetail, Supplier
+from app.modules.suppliers.repository import PurchaseRepository, SupplierRepository
+from app.modules.suppliers.schemas import PurchaseCreate, ReceivePurchase, SupplierCreate, SupplierUpdate
+
+
+class SupplierService:
+    def __init__(self, db: Session) -> None:
+        self.db = db
+        self.suppliers = SupplierRepository(db)
+
+    def list(self, offset: int = 0, limit: int = 100) -> list[Supplier]:
+        return self.suppliers.list(offset, limit)
+
+    def create(self, data: SupplierCreate, actor_id: int) -> Supplier:
+        if not validate_ecuadorian_ruc(data.ruc):
+            raise BusinessRuleError("El RUC ecuatoriano no es válido.")
+        if self.suppliers.by_ruc(data.ruc):
+            raise BusinessRuleError("El RUC ya está registrado.")
+        supplier = Supplier(**data.model_dump())
+        try:
+            self.db.add(supplier)
+            self.db.flush()
+            record_audit(db=self.db, user_id=actor_id, entity="PROVEEDOR", action="CREAR", new_value={"id_proveedor": supplier.id_proveedor, "ruc": supplier.ruc})
+            self.db.commit()
+            self.db.refresh(supplier)
+            return supplier
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise BusinessRuleError("No se pudo registrar el proveedor.") from exc
+
+    def update(self, supplier_id: int, data: SupplierUpdate, actor_id: int) -> Supplier:
+        supplier = self.suppliers.get(supplier_id)
+        if supplier is None:
+            raise ResourceNotFoundError("Proveedor no encontrado.")
+        old = {"razon_social": supplier.razon_social, "activo": supplier.activo}
+        for key, value in data.model_dump(exclude_unset=True).items():
+            if value is not None:
+                setattr(supplier, key, value)
+        record_audit(db=self.db, user_id=actor_id, entity="PROVEEDOR", action="ACTUALIZAR", old_value=old, new_value={"razon_social": supplier.razon_social, "activo": supplier.activo})
+        self.db.commit()
+        self.db.refresh(supplier)
+        return supplier
+
+
+class PurchaseService:
+    def __init__(self, db: Session) -> None:
+        self.db = db
+        self.repo = PurchaseRepository(db)
+
+    def _serialize(self, purchase: Purchase) -> dict:
+        supplier = self.db.get(Supplier, purchase.id_proveedor)
+        details = self.repo.details(purchase.id_compra)
+        result_details = []
+        for detail in details:
+            product = self.db.get(Product, detail.id_producto)
+            result_details.append({
+                "id_det_compra": detail.id_det_compra,
+                "id_producto": detail.id_producto,
+                "nombre_producto": product.nombre if product else "Producto",
+                "cant_pedida": detail.cant_pedida,
+                "cant_recibida": detail.cant_recibida,
+                "costo_unit": detail.costo_unit,
+                "descuento": detail.descuento,
+                "subtotal": detail.subtotal,
+                "alerta_variacion_costo": bool(product and detail.costo_unit > product.costo_unit),
+            })
+        return {
+            "id_compra": purchase.id_compra,
+            "id_proveedor": purchase.id_proveedor,
+            "razon_social_proveedor": supplier.razon_social if supplier else "",
+            "id_usuario": purchase.id_usuario,
+            "numero_factura": purchase.numero_factura,
+            "fecha_compra": purchase.fecha_compra,
+            "subtotal": purchase.subtotal,
+            "iva": purchase.iva,
+            "total": purchase.total,
+            "estado": purchase.estado,
+            "observacion": purchase.observacion,
+            "detalles": result_details,
+        }
+
+    def list(self, supplier_id: int | None = None, offset: int = 0, limit: int = 100) -> list[dict]:
+        return [self._serialize(p) for p in self.repo.list(supplier_id, offset, limit)]
+
+    def get(self, purchase_id: int) -> dict:
+        purchase = self.repo.get(purchase_id)
+        if purchase is None:
+            raise ResourceNotFoundError("Compra no encontrada.")
+        return self._serialize(purchase)
+
+    def create(self, data: PurchaseCreate, actor_id: int) -> dict:
+        supplier = self.db.get(Supplier, data.id_proveedor)
+        if supplier is None or not supplier.activo:
+            raise BusinessRuleError("El proveedor no existe o está inactivo.")
+        duplicate = self.db.scalar(select(Purchase).where(
+            Purchase.id_proveedor == data.id_proveedor,
+            Purchase.numero_factura == data.numero_factura,
+        ))
+        if duplicate:
+            raise BusinessRuleError("Ese número de documento ya está registrado para el proveedor.")
+        subtotal = Decimal("0.00")
+        iva_total = Decimal("0.00")
+        detail_rows: list[tuple[PurchaseDetail, Decimal]] = []
+        for item in data.detalles:
+            product = self.db.scalar(select(Product).where(Product.id_producto == item.id_producto).with_for_update())
+            if product is None or not product.activo:
+                raise BusinessRuleError(f"El producto {item.id_producto} no existe o está inactivo.")
+            line_base = money(item.cant_pedida * item.costo_unit - item.descuento)
+            if line_base < 0:
+                raise BusinessRuleError("El descuento no puede superar el valor de la línea.")
+            line_vat = money(line_base * product.tarifa_iva / Decimal("100"))
+            subtotal += line_base
+            iva_total += line_vat
+            detail_rows.append((PurchaseDetail(
+                id_producto=product.id_producto,
+                cant_pedida=quantity(item.cant_pedida),
+                cant_recibida=Decimal("0.000"),
+                costo_unit=unit_cost(item.costo_unit),
+                descuento=money(item.descuento),
+                subtotal=line_base,
+            ), line_vat))
+        purchase = Purchase(
+            id_proveedor=data.id_proveedor,
+            id_usuario=actor_id,
+            numero_factura=data.numero_factura.strip(),
+            fecha_compra=data.fecha_compra,
+            subtotal=money(subtotal),
+            iva=money(iva_total),
+            total=money(subtotal + iva_total),
+            estado="PEDIDO",
+            observacion=data.observacion,
+        )
+        self.db.add(purchase)
+        self.db.flush()
+        for detail, _ in detail_rows:
+            detail.id_compra = purchase.id_compra
+            self.db.add(detail)
+        record_audit(db=self.db, user_id=actor_id, entity="COMPRA", action="CREAR", new_value={"id_compra": purchase.id_compra, "numero_factura": purchase.numero_factura, "total": str(purchase.total)})
+        self.db.commit()
+        self.db.refresh(purchase)
+        return self._serialize(purchase)
+
+    def receive(self, purchase_id: int, data: ReceivePurchase, actor_id: int) -> dict:
+        purchase = self.repo.get(purchase_id, lock=True)
+        if purchase is None:
+            raise ResourceNotFoundError("Compra no encontrada.")
+        if purchase.estado in {"COMPLETADA", "ANULADA"}:
+            raise BusinessRuleError("La compra ya está completada o anulada.")
+        details = {d.id_det_compra: d for d in self.repo.details(purchase_id, lock=True)}
+        changes = []
+        for item in data.items:
+            detail = details.get(item.id_det_compra)
+            if detail is None:
+                raise BusinessRuleError("El detalle indicado no pertenece a esta compra.")
+            remaining = detail.cant_pedida - detail.cant_recibida
+            received = quantity(item.cantidad_recibida)
+            if received > remaining:
+                raise BusinessRuleError("La cantidad recibida supera la cantidad pendiente.")
+            product = self.db.scalar(select(Product).where(Product.id_producto == detail.id_producto).with_for_update())
+            if product is None:
+                raise ResourceNotFoundError("Producto asociado a la compra no encontrado.")
+            if product.es_perecible and item.fecha_caducidad is None:
+                raise BusinessRuleError(f"El producto perecible {product.nombre} requiere fecha de caducidad.")
+            if item.fecha_caducidad and item.fecha_caducidad < purchase.fecha_compra:
+                raise BusinessRuleError("La fecha de caducidad no puede ser anterior a la compra.")
+            before = product.stock_actual
+            lot = InventoryLot(
+                id_producto=product.id_producto,
+                numero_lote=item.numero_lote.strip(),
+                fecha_caducidad=item.fecha_caducidad,
+                cant_actual=received,
+                ubicacion=item.ubicacion.strip().upper(),
+            )
+            self.db.add(lot)
+            self.db.flush()
+            product.stock_actual = quantity(product.stock_actual + received)
+            product.costo_unit = detail.costo_unit
+            detail.cant_recibida = quantity(detail.cant_recibida + received)
+            self.db.add(InventoryMovement(
+                id_producto=product.id_producto,
+                id_lote=lot.id_lote,
+                id_usuario=actor_id,
+                tipo_mov="ENTRADA_COMPRA",
+                cantidad=received,
+                stock_anterior=before,
+                stock_nuevo=product.stock_actual,
+                motivo=f"Recepción compra {purchase.numero_factura}",
+            ))
+            changes.append({"producto": product.nombre, "cantidad": str(received), "stock_anterior": str(before), "stock_nuevo": str(product.stock_actual)})
+        all_details = self.repo.details(purchase_id, lock=True)
+        purchase.estado = "COMPLETADA" if all(d.cant_recibida == d.cant_pedida for d in all_details) else "RECIBIDA_PARCIAL"
+        record_audit(db=self.db, user_id=actor_id, entity="COMPRA", action="RECIBIR_MERCADERIA", new_value={"id_compra": purchase_id, "items": changes, "estado": purchase.estado})
+        self.db.commit()
+        self.db.refresh(purchase)
+        return self._serialize(purchase)
