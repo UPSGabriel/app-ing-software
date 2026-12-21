@@ -12,7 +12,7 @@ from app.modules.customers.models import Customer
 from app.modules.inventory.models import InventoryLot, InventoryMovement
 from app.modules.sales.schemas import PaymentCreate, SaleConfirm, SaleCreate, SaleItemCreate, SaleSuspend
 from app.modules.sales.service import SalesService
-from app.modules.suppliers.models import Purchase, PurchaseDetail, Supplier
+from app.modules.suppliers.models import Supplier
 from app.modules.suppliers.schemas import PurchaseCreate, PurchaseItemCreate, ReceiveItem, ReceivePurchase
 from app.modules.suppliers.service import PurchaseService
 
@@ -83,7 +83,7 @@ def test_purchase_partial_receipt_updates_stock_cost_and_can_be_cancelled(db_ses
     user = _seed_user(db)
     product = _seed_catalog(db, stock=Decimal("0.000"))
     supplier = Supplier(
-        ruc=f"179{uuid4().int % 10**9:09d}001",
+        ruc=f"179{uuid4().int % 10**7:07d}001",
         razon_social="Proveedor de prueba",
         activo=True,
     )
