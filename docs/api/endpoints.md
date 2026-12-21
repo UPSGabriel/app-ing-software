@@ -9,6 +9,7 @@ Prefijo de API: /api/v1. La especificación completa y los esquemas se publican 
 | GET | /auth/me | Usuario actual | Token |
 | GET/POST/PATCH | /users | Usuarios | users:read / users:write |
 | GET | /roles | Roles disponibles | users:read |
+| GET | /audit | Consultar auditoría con filtros por entidad, acción, usuario y fechas | audit:read |
 | GET/PUT | /parameters | Parámetros del local | settings:read / settings:write |
 | GET/POST/PATCH | /catalog/categories | Categorías | catalog:read / catalog:write |
 | GET/POST/PATCH | /catalog/products | Productos | catalog:read / catalog:write |
