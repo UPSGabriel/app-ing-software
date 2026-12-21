@@ -49,26 +49,35 @@ Get-Content ".env" | ForEach-Object {
 $Database = if ($Values["POSTGRES_DB"]) { $Values["POSTGRES_DB"] } else { "sgm_db" }
 $User = if ($Values["POSTGRES_USER"]) { $Values["POSTGRES_USER"] } else { "sgm" }
 $ContainerPath = "/tmp/sgm_restore.dump"
+$ApiStopped = $false
 
-docker compose stop api
-if ($LASTEXITCODE -ne 0) {
-    throw "No se pudo detener la API."
+try {
+    docker compose stop api
+    if ($LASTEXITCODE -ne 0) {
+        throw "No se pudo detener la API."
+    }
+    $ApiStopped = $true
+
+    docker cp (Resolve-Path $BackupFile).Path "sgm-postgres:$ContainerPath"
+    if ($LASTEXITCODE -ne 0) {
+        throw "No se pudo copiar el archivo de respaldo al contenedor."
+    }
+
+    docker exec sgm-postgres pg_restore --single-transaction --exit-on-error --clean --if-exists --no-owner -U $User -d $Database $ContainerPath
+    if ($LASTEXITCODE -ne 0) {
+        throw "Falló la restauración de PostgreSQL. La transacción se revirtió y la base anterior se conserva."
+    }
+
+    Write-Host "Restauración de PostgreSQL completada." -ForegroundColor Green
+}
+finally {
+    docker exec sgm-postgres rm -f $ContainerPath 2>$null | Out-Null
+    if ($ApiStopped) {
+        docker compose start api
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "La base se restauró o se mantuvo sin cambios, pero la API no pudo reiniciarse."
+        }
+    }
 }
 
-docker cp (Resolve-Path $BackupFile).Path "sgm-postgres:$ContainerPath"
-if ($LASTEXITCODE -ne 0) {
-    throw "No se pudo copiar el archivo de respaldo al contenedor."
-}
-
-docker exec sgm-postgres pg_restore --clean --if-exists --no-owner -U $User -d $Database $ContainerPath
-if ($LASTEXITCODE -ne 0) {
-    docker compose start api
-    throw "Falló la restauración de PostgreSQL."
-}
-
-docker exec sgm-postgres rm -f $ContainerPath | Out-Null
-docker compose start api
-if ($LASTEXITCODE -ne 0) {
-    throw "La base fue restaurada, pero no se pudo iniciar la API."
-}
-Write-Host "Restauración completada. Verifique la API y los datos." -ForegroundColor Green
+Write-Host "Verifique /api/v1/health y los datos restaurados." -ForegroundColor Green
