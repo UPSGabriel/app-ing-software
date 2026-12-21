@@ -10,7 +10,7 @@ La decisión está registrada en docs/architecture/decisions/ADR-001-stack.md.
 
 ## Arquitectura y alcance
 
-El backend es un monolito modular con separación Model, Repository, Service y Router/Controller. Incluye configuración/RBAC, catálogo, proveedores/compras, inventario, POS, caja, clientes y reportes.
+El backend es un monolito modular con separación Model, Repository, Service y Router/Controller. Incluye configuración/RBAC, consulta administrativa de auditoría, catálogo, proveedores/compras, inventario, POS, caja, clientes y reportes.
 
 Las ventas y recepciones usan transacciones PostgreSQL. El dinero se calcula con Decimal/NUMERIC. Los movimientos y la auditoría son de solo inserción; las compras permiten anulación controlada y filtros por estado/documento; los turnos cerrados y comprobantes confirmados o cancelados tienen protecciones en base de datos.
 
