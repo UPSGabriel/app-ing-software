@@ -18,7 +18,7 @@ Inicie sesión mediante POST /api/v1/auth/login. Use el token JWT en Swagger con
 - Autorizar descuentos manuales superiores al máximo configurado.
 - Ejecutar anulaciones de comprobantes con motivo. Si el turno original ya cerró otro día, revisar el indicador de reembolso pendiente y registrar el egreso en la caja actual.
 - Realizar ajustes y mermas de inventario con motivo.
-- Revisar el registro de auditoría.
+- Consultar GET /api/v1/audit para revisar el historial inmutable. Puede filtrar por entidad, acción, usuario y rango de fechas; cada fila muestra quién ejecutó la operación, los valores anteriores/nuevos y el motivo.
 
 ## Reportes y respaldo
 - Consultar reportes de inventario, ventas, caja y clientes frecuentes.
