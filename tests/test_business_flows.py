@@ -130,6 +130,11 @@ def test_purchase_partial_receipt_updates_stock_cost_and_can_be_cancelled(db_ses
     movement = db.query(InventoryMovement).filter_by(id_producto=product.id_producto).one()
     assert movement.tipo_mov == "ENTRADA_COMPRA"
     assert movement.stock_nuevo == Decimal("2.000")
+    received_labels = InventoryService(db).label_batch(
+        InventoryLabelBatchCreate(purchase_id=created["id_compra"], copies_per_product=2)
+    )
+    assert len(received_labels) == 1
+    assert received_labels[0]["copias"] == 2
 
     cancelled = service.cancel(created["id_compra"], "El proveedor no entregará el saldo.", user.id_usuario)
     db.refresh(product)
