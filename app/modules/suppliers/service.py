@@ -220,6 +220,7 @@ class PurchaseService:
             product = self.db.scalar(select(Product).where(Product.id_producto == detail.id_producto).with_for_update())
             if product is None:
                 raise ResourceNotFoundError("Producto asociado a la compra no encontrado.")
+            affected_products[product.id_producto] = product
             validate_quantity_for_unit(received, product.unidad_medida, "cantidad recibida")
             if product.es_perecible and item.fecha_caducidad is None:
                 raise BusinessRuleError(f"El producto perecible {product.nombre} requiere fecha de caducidad.")
@@ -250,7 +251,6 @@ class PurchaseService:
                 self.db.add(lot)
                 self.db.flush()
             product.stock_actual = quantity(product.stock_actual + received)
-            product.costo_unit = detail.costo_unit
             detail.cant_recibida = quantity(detail.cant_recibida + received)
             self.db.add(InventoryMovement(
                 id_producto=product.id_producto,
@@ -263,6 +263,21 @@ class PurchaseService:
                 motivo=f"Recepción compra {purchase.numero_factura}",
             ))
             changes.append({"producto": product.nombre, "cantidad": str(received), "stock_anterior": str(before), "stock_nuevo": str(product.stock_actual)})
+        self.db.flush()
+        for product_id, product in affected_products.items():
+            latest_received_cost = self.db.scalar(
+                select(PurchaseDetail.costo_unit)
+                .join(Purchase, Purchase.id_compra == PurchaseDetail.id_compra)
+                .where(
+                    PurchaseDetail.id_producto == product_id,
+                    PurchaseDetail.cant_recibida > 0,
+                )
+                .order_by(Purchase.fecha_compra.desc(), Purchase.id_compra.desc())
+                .limit(1)
+            )
+            if latest_received_cost is not None:
+                product.costo_unit = latest_received_cost
+
         all_details = self.repo.details(purchase_id, lock=True)
         purchase.estado = "COMPLETADA" if all(d.cant_recibida == d.cant_pedida for d in all_details) else "RECIBIDA_PARCIAL"
         record_audit(db=self.db, user_id=actor_id, entity="COMPRA", action="RECIBIR_MERCADERIA", new_value={"id_compra": purchase_id, "items": changes, "estado": purchase.estado})
