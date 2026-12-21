@@ -101,6 +101,17 @@ class CashService:
             raise BusinessRuleError("El turno ya está cerrado.")
         if shift.id_usuario != user_id:
             raise BusinessRuleError("Solo el cajero responsable puede cerrar su turno.")
+        pending_sales = self.db.scalar(
+            select(func.count(Sale.id_venta)).where(
+                Sale.id_turno == shift_id,
+                Sale.estado.in_(("BORRADOR", "EN_ESPERA")),
+            )
+        ) or 0
+        if pending_sales:
+            raise BusinessRuleError(
+                f"No se puede cerrar la caja: existen {pending_sales} ventas sin cobrar. "
+                "Recupérelas y confírmelas o cancélelas antes del cierre."
+            )
 
         cash_count = Decimal("0.00")
         for denomination, count in data.denominaciones.items():
