@@ -235,8 +235,8 @@ class ReportService:
                 .where(
                     Sale.id_cliente == row.id_cliente,
                     Sale.estado == "CONFIRMADA",
-                    Sale.fecha_hora >= datetime.combine(start_date, time.min),
-                    Sale.fecha_hora <= datetime.combine(end_date, time.max),
+                    Sale.fecha_hora >= datetime.combine(start_date, time.min, tzinfo=LOCAL_TIMEZONE),
+                    Sale.fecha_hora <= datetime.combine(end_date, time.max, tzinfo=LOCAL_TIMEZONE),
                 )
                 .group_by(Category.id_categoria, Category.nombre)
                 .order_by(func.sum(SaleDetail.cantidad).desc())
