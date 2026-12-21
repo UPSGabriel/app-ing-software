@@ -15,7 +15,9 @@
 5. En el primer arranque, crear el usuario Administrador cuando el script lo solicite.
 6. Abrir http://localhost:8000/docs y comprobar el endpoint /api/v1/health.
 
-El script crea .env con secretos aleatorios, inicia PostgreSQL, construye la API, aplica migraciones y prepara datos iniciales. No compartir ni subir el archivo .env.
+El script crea .env si no existe y reemplaza secretos vacíos o de ejemplo por valores aleatorios; inicia PostgreSQL, construye la API, aplica migraciones y prepara datos iniciales. No compartir ni subir el archivo .env.
+
+Desde otra estación de la LAN, abrir http://IP_DEL_SERVIDOR:8000/docs. Permitir el puerto TCP 8000 únicamente en el perfil de red privada de Windows. PostgreSQL se publica solo en 127.0.0.1 y no debe exponerse a otros equipos. Si se integra un frontend en otro origen, registrar su URL exacta en CORS_ORIGINS dentro de .env.
 
 ## Operación diaria
 - Abrir Docker Desktop antes de iniciar el sistema.
