@@ -4,22 +4,24 @@ Backend REST para un minimercado de un solo local en red LAN. El desarrollo sigu
 
 ## Stack seleccionado
 
-- FastAPI y Python 3.13.
-- PostgreSQL 16 y SQLAlchemy 2.
-- Alembic para migraciones.
-- Pydantic para contratos y validación.
-- JWT, Argon2 y RBAC para seguridad.
-- Pytest y Ruff para calidad.
-- Docker Compose para ejecutar API y base de datos.
-- OpenAPI/Swagger y ReDoc para documentar los servicios.
+FastAPI, Python 3.13, PostgreSQL 16, SQLAlchemy 2, Alembic, Pydantic, JWT, Argon2, Pytest, Ruff y Docker Compose. Swagger/OpenAPI y ReDoc documentan los servicios.
 
-La decisión técnica está registrada en docs/architecture/decisions/ADR-001-stack.md.
+La decisión está registrada en docs/architecture/decisions/ADR-001-stack.md.
 
-## Arquitectura
+## Arquitectura y alcance
 
-Cada módulo separa Model, Repository, Service y Router/Controller. Los routers gestionan HTTP, los servicios concentran reglas de negocio, los repositorios encapsulan consultas y persistencia y los modelos describen las entidades.
+El backend es un monolito modular con separación Model, Repository, Service y Router/Controller. Incluye configuración/RBAC, catálogo, proveedores/compras, inventario, POS, caja, clientes y reportes.
 
-Las operaciones de venta y recepción de mercadería se ejecutan con transacciones PostgreSQL. Los importes utilizan Decimal y NUMERIC. Los movimientos, pagos y auditoría son de solo inserción; los turnos cerrados y comprobantes confirmados quedan protegidos mediante triggers.
+Las ventas y recepciones usan transacciones PostgreSQL. El dinero se calcula con Decimal/NUMERIC. Los movimientos y la auditoría son de solo inserción; los turnos cerrados y comprobantes confirmados tienen protecciones en base de datos.
+
+Consulta:
+- docs/architecture/overview.md
+- docs/requirements/traceability.md
+- docs/api/endpoints.md
+- docs/operations/manual.md
+- docs/testing/acceptance-plan.md
+- docs/team/contribution-plan.md
+- docs/ai/registro-uso-ia.md
 
 ## Requisitos
 
@@ -28,73 +30,44 @@ Las operaciones de venta y recepción de mercadería se ejecutan con transaccion
 - Git.
 - PowerShell 5.1 o superior.
 
-No es necesario instalar dependencias de Python en Windows: la imagen Docker instala el entorno del backend.
+No es necesario instalar dependencias de Python en Windows: Docker instala el entorno.
 
-## Inicio rápido en Windows
-
-Clonar el repositorio y entrar en la carpeta:
+## Inicio rápido
 
 ~~~powershell
 git clone https://github.com/UPSGabriel/app-ing-software.git
 cd app-ing-software
 git switch feat/fastapi-backend
-~~~
-
-Abrir Docker Desktop y ejecutar:
-
-~~~powershell
 Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\start.ps1
 ~~~
 
-El script crea .env si no existe, construye los contenedores, espera a PostgreSQL y a la API, aplica migraciones y solicita crear el primer usuario Administrador.
-
-URLs locales:
+El script crea .env si no existe, construye PostgreSQL y FastAPI, aplica migraciones y prepara el Administrador inicial.
 
 - Swagger: http://localhost:8000/docs
 - ReDoc: http://localhost:8000/redoc
-- Estado: http://localhost:8000/api/v1/health
-
-## Operación básica
-
-1. Iniciar sesión en Swagger mediante POST /api/v1/auth/login.
-2. Crear categorías y productos en Catálogo.
-3. Registrar proveedores y compras; registrar recepción para crear lotes y actualizar stock.
-4. Abrir un turno en Caja antes de vender.
-5. Buscar productos por código de barras o nombre; las cantidades admiten fracciones para kg y litro.
-6. Crear un borrador POS, suspenderlo si hace falta y confirmarlo con uno o varios medios de pago.
-7. Consultar o imprimir el ticket. La impresión física requiere configurar un agente local ESC/POS.
-8. Cerrar caja registrando las denominaciones y valores contados.
-9. Consultar reportes de inventario, ventas, caja y clientes frecuentes; exportar a CSV, XLSX o PDF.
+- Health: http://localhost:8000/api/v1/health
 
 ## Scripts Windows
 
-- scripts/start.ps1: construir e iniciar PostgreSQL y la API, aplicar migraciones y preparar el administrador.
-- scripts/stop.ps1: detener los contenedores conservando el volumen de datos.
-- scripts/logs.ps1: consultar registros en vivo.
-- scripts/test.ps1: ejecutar Pytest y Ruff dentro del contenedor.
-- scripts/backup_db.ps1: crear un respaldo PostgreSQL en formato custom.
-- scripts/restore_db.ps1: restaurar un respaldo después de una confirmación explícita.
-- scripts/install_backup_task.ps1: programar respaldos diarios a las 02:00.
+- scripts/start.ps1: inicia el sistema y crea el administrador inicial.
+- scripts/stop.ps1: detiene contenedores sin borrar datos.
+- scripts/logs.ps1: muestra registros.
+- scripts/test.ps1: ejecuta Pytest y Ruff.
+- scripts/backup_db.ps1: genera respaldo PostgreSQL.
+- scripts/restore_db.ps1: restaura respaldo con confirmación.
+- scripts/install_backup_task.ps1: programa respaldo diario a las 02:00.
 
-Los respaldos se guardan en la carpeta backups y deben conservarse durante siete años según la política definida para el proyecto. La restauración debe probarse periódicamente y documentarse; la existencia del script no demuestra por sí sola el cumplimiento del tiempo objetivo de recuperación.
+Los respaldos deben conservarse durante siete años. El objetivo de recuperación debe demostrarse con una restauración cronometrada; no se presume cumplido por tener un script.
 
 ## Periféricos
 
-El lector de códigos de barras USB funciona como teclado HID: el puesto de venta envía el código leído al endpoint de búsqueda de productos. La impresora térmica y el cajón monedero se conectan mediante un agente local ESC/POS. Configurar PRINT_AGENT_URL en .env cuando ese agente esté disponible. El backend no afirma imprimir físicamente si el agente no está configurado y responde correctamente.
+El lector USB se comporta como teclado HID y consulta /catalog/products/lookup. La impresora y el cajón requieren un agente local ESC/POS compatible, configurado mediante PRINT_AGENT_URL. La impresión física permanece pendiente hasta probar el hardware.
 
-## Pruebas
+## Calidad y seguridad
 
-~~~powershell
-.\scripts\test.ps1
-~~~
-
-El workflow de GitHub Actions aplica migraciones sobre PostgreSQL, ejecuta Ruff y Pytest en cada actualización compatible con el flujo de integración.
-
-## Seguridad
-
-No subir .env, contraseñas, tokens ni claves reales. Cambiar SECRET_KEY y credenciales por valores robustos antes de cualquier despliegue real. La contraseña de PostgreSQL incluida en el ejemplo es únicamente para desarrollo local. Usar HTTPS y reglas de firewall apropiadas en la LAN.
+Ejecutar .\scripts\test.ps1 con los contenedores activos. No subir .env, contraseñas ni tokens. Cambiar secretos y credenciales de desarrollo antes de cualquier despliegue real. Usar HTTPS y reglas de firewall apropiadas en la LAN.
 
 ## Estado
 
-La rama feat/fastapi-backend contiene la implementación inicial de configuración, catálogo, proveedores, compras, inventario, POS, caja, clientes, reportes, exportaciones, impresión desacoplada, scripts operativos y pruebas. El sistema debe considerarse en revisión hasta ejecutar las pruebas, completar pruebas de aceptación con el grupo y verificar la operación física de los periféricos.
+La rama feat/fastapi-backend contiene una primera implementación amplia y su documentación. Debe permanecer en revisión hasta ejecutar pruebas, completar aceptación con el grupo y verificar periféricos y recuperación de respaldos.

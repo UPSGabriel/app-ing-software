@@ -1,0 +1,41 @@
+# Catálogo inicial de endpoints
+
+Prefijo de API: /api/v1. La especificación completa y los esquemas se publican en Swagger: /docs.
+
+| Método | Ruta | Uso | Permiso principal |
+|---|---|---|---|
+| POST | /auth/login | Iniciar sesión | Público |
+| POST | /auth/logout | Cerrar sesión | Token |
+| GET | /auth/me | Usuario actual | Token |
+| GET/POST/PATCH | /users | Usuarios | users:read / users:write |
+| GET/PUT | /parameters | Parámetros del local | settings:read / settings:write |
+| GET/POST/PATCH | /catalog/categories | Categorías | catalog:read / catalog:write |
+| GET/POST/PATCH | /catalog/products | Productos | catalog:read / catalog:write |
+| GET | /catalog/products/lookup | Buscar por código o nombre | catalog:read |
+| GET/POST/PATCH | /suppliers | Proveedores | suppliers:read / suppliers:write |
+| GET/POST | /purchases | Historial y creación de compras | purchases:read / purchases:write |
+| POST | /purchases/{id}/receive | Recepción parcial/completa | purchases:write |
+| GET | /inventory/alerts | Alertas de stock y caducidad | inventory:read |
+| GET | /inventory/movements | Movimientos de inventario | inventory:read |
+| POST | /inventory/adjustments | Ajuste o merma | Administrador |
+| GET | /inventory/products/{id}/label | Datos de etiqueta | inventory:read |
+| POST | /inventory/products/{id}/label/print | Imprimir etiqueta | inventory:write |
+| GET/POST | /cash/shifts | Turnos de caja | cash:read / cash:write |
+| POST | /cash/shifts/open | Abrir turno | cash:write |
+| POST | /cash/shifts/{id}/close | Arqueo y cierre | cash:write |
+| POST | /cash/shifts/{id}/movements | Ingreso/egreso | cash:write |
+| GET/POST | /sales | Consultar y crear borradores POS | sales:read / sales:write |
+| POST | /sales/{id}/suspend | Suspender venta | sales:write |
+| POST | /sales/{id}/resume | Recuperar venta | sales:write |
+| POST | /sales/{id}/confirm | Confirmar cobro | sales:write |
+| POST | /sales/{id}/void | Anular comprobante | Administrador |
+| GET | /sales/{id}/ticket | Consultar/reimprimir ticket | sales:read |
+| POST | /sales/{id}/ticket/print | Enviar ticket a agente local | sales:write |
+| GET/POST/PATCH | /customers | Clientes | customers:read / customers:write |
+| GET | /customers/{id}/history | Historial y preferencias | customers:read |
+| GET | /reports/inventory | Reporte inventario | reports:read |
+| GET | /reports/sales | Reporte de ventas | reports:read |
+| GET | /reports/cash-shifts/{id} | Reporte de caja | reports:read |
+| GET | /reports/frequent-customers | Clientes frecuentes | reports:read |
+
+Las rutas exactas y los códigos de respuesta deben verificarse en el OpenAPI generado por la versión que se ejecute.
