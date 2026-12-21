@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
@@ -6,9 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, oauth2_scheme, require_permissions
 from app.db.session import get_db
+from app.modules.configuration.audit_service import AuditService
 from app.modules.configuration.auth_service import AuthenticationService
 from app.modules.configuration.models import Role
-from app.modules.configuration.schemas import GeneralParameterRead, GeneralParameterUpdate, RoleRead, TokenRead, UserCreate, UserRead, UserUpdate
+from app.modules.configuration.schemas import AuditLogRead, GeneralParameterRead, GeneralParameterUpdate, RoleRead, TokenRead, UserCreate, UserRead, UserUpdate
 from app.modules.configuration.service import ConfigurationService
 from app.modules.sales.auth_service import revoke_access_token
 
@@ -30,6 +32,21 @@ def logout(token: Annotated[str, Depends(oauth2_scheme)], db: DbSession):
 def current_session(db: DbSession, user=Depends(get_current_user)):
     role = db.get(Role, user.id_rol)
     return {"id_usuario": user.id_usuario, "nombres": user.nombres, "username": user.username, "rol": role.nombre}
+
+
+@router.get("/audit", response_model=list[AuditLogRead], summary="Consultar auditoría inmutable")
+def list_audit(
+    db: DbSession,
+    _: Annotated[object, Depends(require_permissions("audit:read"))],
+    entity: str | None = Query(default=None, min_length=1, max_length=60),
+    action: str | None = Query(default=None, min_length=1, max_length=40),
+    user_id: int | None = Query(default=None, gt=0),
+    start_date: date | None = None,
+    end_date: date | None = None,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=200),
+):
+    return AuditService(db).list(entity, action, user_id, start_date, end_date, offset, limit)
 
 
 @router.get("/users", response_model=list[UserRead], summary="Listar usuarios")
