@@ -9,7 +9,6 @@ from app.core.audit import record_audit
 from app.core.exceptions import BusinessRuleError, ResourceNotFoundError
 from app.core.money import money, quantity
 from app.core.security import verify_password
-from app.core.config import settings
 from app.modules.cash.models import CashMovement, CashShift
 from app.modules.catalog.models import Product
 from app.modules.configuration.models import GeneralParameter, Role, User
@@ -124,9 +123,6 @@ class SalesService:
             raise ResourceNotFoundError("Venta no encontrada.")
         if sale.estado not in {"CONFIRMADA", "ANULADA"}:
             raise BusinessRuleError("Solo se puede emitir ticket de una venta confirmada o anulada.")
-        from app.modules.configuration.models import GeneralParameter
-        from app.modules.customers.models import Customer
-        from app.modules.configuration.models import User
         params = self.db.get(GeneralParameter, 1)
         customer = self.db.get(Customer, sale.id_cliente)
         cashier = self.db.get(User, sale.id_usuario)
@@ -396,6 +392,8 @@ class SalesService:
             .where(InventoryMovement.tipo_mov == "SALIDA_VENTA", InventoryMovement.motivo == f"VENTA:{sale.id_venta}")
             .order_by(InventoryMovement.id_mov_inv)
         ))
+        if not movements:
+            raise BusinessRuleError("No se encontró el historial de inventario de esta venta; no se puede anular automáticamente.")
         for movement in movements:
             lot = self.db.scalar(select(InventoryLot).where(InventoryLot.id_lote == movement.id_lote).with_for_update()) if movement.id_lote else None
             product = self.db.scalar(select(Product).where(Product.id_producto == movement.id_producto).with_for_update())

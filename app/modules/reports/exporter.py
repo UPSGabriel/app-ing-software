@@ -25,20 +25,18 @@ def export_rows(title: str, rows: list[dict], file_format: str, filename: str) -
         for row in rows:
             writer.writerow({key: _cell(value) for key, value in row.items()})
         content = output.getvalue().encode("utf-8-sig")
-        return Response(
-            content=content,
-            media_type="text/csv; charset=utf-8",
-            headers={"Content-Disposition": f'attachment; filename="{filename}.csv"'},
-        )
+        return Response(content=content, media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{filename}.csv"'})
 
     if file_format == "xlsx":
         workbook = Workbook()
         sheet = workbook.active
         sheet.title = "Reporte"
         columns = list(rows[0].keys()) if rows else []
-        sheet.append(columns)
+        sheet.append(columns or ["Mensaje"])
         for row in rows:
             sheet.append([_cell(row.get(column)) for column in columns])
+        if not rows:
+            sheet.append(["Sin registros para los filtros seleccionados."])
         sheet.freeze_panes = "A2"
         sheet.auto_filter.ref = sheet.dimensions
         for column_cells in sheet.columns:
@@ -46,11 +44,7 @@ def export_rows(title: str, rows: list[dict], file_format: str, filename: str) -
             sheet.column_dimensions[column_cells[0].column_letter].width = width
         output = BytesIO()
         workbook.save(output)
-        return Response(
-            content=output.getvalue(),
-            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={"Content-Disposition": f'attachment; filename="{filename}.xlsx"'},
-        )
+        return Response(content=output.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition": f'attachment; filename="{filename}.xlsx"'})
 
     if file_format == "pdf":
         output = BytesIO()
@@ -58,12 +52,13 @@ def export_rows(title: str, rows: list[dict], file_format: str, filename: str) -
         document = SimpleDocTemplate(output, pagesize=page, rightMargin=24, leftMargin=24, topMargin=28, bottomMargin=28)
         styles = getSampleStyleSheet()
         story = [Paragraph(title, styles["Title"])]
-        columns = list(rows[0].keys()) if rows else []
+        columns = list(rows[0].keys()) if rows else ["Mensaje"]
         data = [[Paragraph(_cell(column), styles["BodyText"]) for column in columns]]
-        for row in rows:
-            data.append([Paragraph(_cell(row.get(column)), styles["BodyText"]) for column in columns])
-        if not columns:
-            data.append(["Sin registros para los filtros seleccionados."])
+        if rows:
+            for row in rows:
+                data.append([Paragraph(_cell(row.get(column)), styles["BodyText"]) for column in columns])
+        else:
+            data.append([Paragraph("Sin registros para los filtros seleccionados.", styles["BodyText"])])
         table = Table(data, repeatRows=1)
         table.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1f3a5f")),
@@ -77,10 +72,6 @@ def export_rows(title: str, rows: list[dict], file_format: str, filename: str) -
         ]))
         story.append(table)
         document.build(story)
-        return Response(
-            content=output.getvalue(),
-            media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="{filename}.pdf"'},
-        )
+        return Response(content=output.getvalue(), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{filename}.pdf"'})
 
     raise ValueError("Formato no soportado. Utilice json, csv, xlsx o pdf.")

@@ -9,6 +9,7 @@ COPY pyproject.toml README.md ./
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
+COPY tests ./tests
 
 RUN python -m pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir ".[dev]"

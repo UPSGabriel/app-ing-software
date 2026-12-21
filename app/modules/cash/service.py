@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit
@@ -37,12 +38,16 @@ class CashService:
             efectivo_esperado=money(data.fondo_inicial),
             estado="ABIERTO",
         )
-        self.db.add(shift)
-        self.db.flush()
-        record_audit(db=self.db, user_id=user_id, entity="CAJA_TURNO", action="APERTURA", new_value={"id_turno": shift.id_turno, "numero_caja": shift.numero_caja, "fondo_inicial": str(shift.fondo_inicial)})
-        self.db.commit()
-        self.db.refresh(shift)
-        return shift
+        try:
+            self.db.add(shift)
+            self.db.flush()
+            record_audit(db=self.db, user_id=user_id, entity="CAJA_TURNO", action="APERTURA", new_value={"id_turno": shift.id_turno, "numero_caja": shift.numero_caja, "fondo_inicial": str(shift.fondo_inicial)})
+            self.db.commit()
+            self.db.refresh(shift)
+            return shift
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise BusinessRuleError("La caja ya fue abierta por otra operación concurrente.") from exc
 
     def current_shift(self, user_id: int) -> CashShift:
         shift = self.repo.open_for_user(user_id)

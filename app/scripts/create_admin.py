@@ -5,7 +5,7 @@ from sqlalchemy import select
 from app.core.security import hash_password
 from app.core.validators import validate_ecuadorian_cedula
 from app.db.session import SessionLocal
-from app.modules.configuration.models import Role, User
+from app.modules.configuration.models import GeneralParameter, Role, User
 from app.modules.customers.models import Customer
 
 ROLE_PERMISSIONS = {
@@ -36,7 +36,17 @@ def main() -> None:
                 nombres_razon_social="CONSUMIDOR FINAL",
                 consumidor_final=True,
             ))
-            db.commit()
+        parameters = db.get(GeneralParameter, 1)
+        if parameters is None:
+            db.add(GeneralParameter(
+                id_parametro=1,
+                nombre_comercial="Minimercado",
+                tasa_iva="15.00",
+                max_desc_cajero="5.00",
+                dias_alerta_caducidad=15,
+                secuencial_ticket=1,
+            ))
+        db.commit()
 
         admin_role = db.scalar(select(Role).where(Role.nombre == "ADMINISTRADOR"))
         existing = db.scalar(select(User).where(User.id_rol == admin_role.id_rol))
