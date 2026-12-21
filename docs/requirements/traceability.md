@@ -12,11 +12,11 @@ La matriz distingue entre código existente y evidencia de aceptación. Los requ
 | RF-04 Parámetros del local | configuration: RUC, IVA, descuentos, alertas y ticket | Implementado; probar actualización |
 | RF-05 Proveedores | suppliers: alta, edición e inactivación | Implementado; probar RUC |
 | RF-06 Compras | suppliers: documento, detalle, IVA y estado | Implementado; probar totales |
-| RF-07 Historial de compras | filtros por proveedor, fechas y producto | Implementado; probar filtros |
+| RF-07 Historial de compras | filtros por proveedor, fechas, estado, número de documento y producto; alerta de variación de costo | Implementado; probar filtros y variación |
 | RF-08 Alertas | inventory: stock bajo y caducidad configurable | Implementado; probar fechas |
 | RF-09 Recepción y lotes | recepción parcial/completa, lote, caducidad y ubicación | Implementado; probar parciales |
 | RF-10 Ajustes y mermas | ajuste con autorización administrativa y auditoría | Implementado; probar stock |
-| RF-11 Etiquetas | datos de etiqueta y envío ESC/POS | API lista; impresora/agente físico pendiente |
+| RF-11 Etiquetas | selección manual por productos, categoría o compra recibida; copias por producto; vista previa y envío de lote ESC/POS | API de lote lista; impresora/agente físico pendiente |
 | RF-12 Búsqueda POS | búsqueda por código o nombre; cantidades decimales | Implementado; probar lector HID |
 | RF-13 Ventas en espera | suspender, recuperar y cancelar borradores antes del cierre | Implementado; probar mismo turno |
 | RF-14 Promociones y descuentos | 2x1, 3x2, porcentaje, combo y autorización | Implementado; probar escenarios y reglas aprobadas |
@@ -26,10 +26,10 @@ La matriz distingue entre código existente y evidencia de aceptación. Los requ
 | RF-18 Ingresos/egresos | movimientos y límite de efectivo disponible | Implementado; probar arqueo |
 | RF-19 Pagos mixtos | efectivo, tarjeta, transferencia y vuelto | Implementado; probar combinaciones |
 | RF-20 Arqueo | denominaciones y diferencias por medio de pago | Implementado; probar diferencias |
-| RF-21 Clientes | cédula/RUC/pasaporte y consumidor final | Implementado; probar validadores |
+| RF-21 Clientes | cédula/RUC/pasaporte, nombres, contacto, dirección y consumidor final | Implementado; probar validadores y actualización de dirección |
 | RF-22 Historial/preferencias | compras, gasto y categoría preferida | Implementado; probar datos |
 | RF-23 Reporte inventario | CSV, XLSX y PDF | Implementado; revisar archivos |
-| RF-24 Reporte ventas | fechas, categoría, producto, cajero, IVA y margen con costo histórico | Implementado; validar cálculo |
+| RF-24 Reporte ventas | fechas, categoría, producto, cajero, IVA, margen con costo histórico y orden por unidades/ingresos | Implementado; validar cálculo y ordenamiento |
 | RF-25 Reporte caja | pagos, movimientos, comprobantes emitidos/anulados y diferencias | Implementado; validar arqueo |
 | RF-26 Clientes frecuentes | visitas, monto, ticket y categoría preferida | Implementado; validar ranking |
 
