@@ -5,12 +5,12 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit
 from app.core.exceptions import BusinessRuleError, ResourceNotFoundError
-from app.core.money import quantity
+from app.core.money import money, quantity
 from app.modules.catalog.models import Product
 from app.modules.configuration.models import GeneralParameter
 from app.modules.inventory.models import InventoryLot, InventoryMovement
 from app.modules.inventory.repository import InventoryRepository
-from app.modules.inventory.schemas import InventoryAdjustmentCreate
+from app.modules.inventory.schemas import InventoryAdjustmentCreate, InventoryLabelCreate
 
 
 class InventoryService:
@@ -64,6 +64,23 @@ class InventoryService:
                 "mensaje": f"Lote {lot.numero_lote} próximo a caducar el {lot.fecha_caducidad}.",
             })
         return result
+
+    def label_data(self, product_id: int, data: InventoryLabelCreate) -> dict:
+        product = self.db.get(Product, product_id)
+        if product is None or not product.activo:
+            raise ResourceNotFoundError("Producto no encontrado o inactivo.")
+        final_price = money(product.precio_venta * (1 + product.tarifa_iva / 100))
+        return {
+            "id_producto": product.id_producto,
+            "nombre": product.nombre,
+            "codigo_barras": product.codigo_barras,
+            "formato_codigo": "CODE128",
+            "precio_base": product.precio_venta,
+            "tarifa_iva": product.tarifa_iva,
+            "precio_final": final_price,
+            "unidad_medida": product.unidad_medida,
+            "copias": data.copias,
+        }
 
     def adjust(self, data: InventoryAdjustmentCreate, actor_id: int) -> dict:
         product = self.db.scalar(select(Product).where(Product.id_producto == data.id_producto).with_for_update())

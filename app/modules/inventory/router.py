@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.core.dependencies import require_permissions, require_roles
 from app.db.session import get_db
-from app.modules.inventory.schemas import InventoryAdjustmentCreate, InventoryAlertRead, InventoryMovementRead
+from app.integrations.printing import LocalEscPosPrintAgent
+from app.modules.inventory.schemas import InventoryAdjustmentCreate, InventoryAlertRead, InventoryLabelCreate, InventoryLabelRead, InventoryMovementRead
 from app.modules.inventory.service import InventoryService
 
 router = APIRouter(prefix="/inventory", tags=["Inventario"])
@@ -20,6 +21,17 @@ def list_movements(db: DbSession, _: Annotated[object, Depends(require_permissio
 @router.get("/alerts", response_model=list[InventoryAlertRead], summary="Consultar alertas de stock y caducidad")
 def list_alerts(db: DbSession, _: Annotated[object, Depends(require_permissions("inventory:read"))]):
     return InventoryService(db).alerts()
+
+
+@router.get("/products/{product_id}/label", response_model=InventoryLabelRead, summary="Preparar etiqueta con precio final e IVA")
+def get_product_label(product_id: int, db: DbSession, _: Annotated[object, Depends(require_permissions("inventory:read"))], copias: int = Query(default=1, ge=1, le=100)):
+    return InventoryService(db).label_data(product_id, InventoryLabelCreate(copias=copias))
+
+
+@router.post("/products/{product_id}/label/print", summary="Enviar etiqueta al agente local de impresión")
+def print_product_label(product_id: int, payload: InventoryLabelCreate, db: DbSession, actor=Depends(require_permissions("inventory:write"))):
+    label = InventoryService(db).label_data(product_id, payload)
+    return LocalEscPosPrintAgent().send_label(label)
 
 
 @router.post("/adjustments", summary="Registrar ajuste o merma con autorización de administrador")

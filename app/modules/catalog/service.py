@@ -60,6 +60,11 @@ class CatalogService:
         self.db.refresh(category)
         return category
 
+    def lookup_products(self, barcode: str | None = None, name: str | None = None, limit: int = 20) -> list[Product]:
+        if not barcode and not name:
+            raise BusinessRuleError("Ingrese un código de barras o parte del nombre del producto.")
+        return self.products.search(barcode, name, limit)
+
     def list_products(self, offset: int = 0, limit: int = 100, active_only: bool = True) -> list[Product]:
         return self.products.list(offset, limit, active_only)
 

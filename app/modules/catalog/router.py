@@ -27,6 +27,11 @@ def update_category(category_id: int, payload: CategoryUpdate, db: DbSession, ac
     return CatalogService(db).update_category(category_id, payload, actor.id_usuario)
 
 
+@router.get("/products/lookup", response_model=list[ProductRead], summary="Buscar producto por código de barras o nombre")
+def lookup_products(db: DbSession, _: Annotated[object, Depends(require_permissions("catalog:read"))], barcode: str | None = None, q: str | None = None, limit: int = Query(default=20, ge=1, le=100)):
+    return CatalogService(db).lookup_products(barcode, q, limit)
+
+
 @router.get("/products", response_model=list[ProductRead], summary="Listar productos")
 def list_products(db: DbSession, _: Annotated[object, Depends(require_permissions("catalog:read"))], offset: int = Query(default=0, ge=0), limit: int = Query(default=100, ge=1, le=200), include_inactive: bool = False):
     return CatalogService(db).list_products(offset, limit, active_only=not include_inactive)

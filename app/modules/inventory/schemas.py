@@ -11,6 +11,22 @@ class InventoryAdjustmentCreate(BaseModel):
     motivo: str = Field(min_length=5, max_length=180)
 
 
+class InventoryLabelCreate(BaseModel):
+    copias: int = Field(default=1, ge=1, le=100)
+
+
+class InventoryLabelRead(BaseModel):
+    id_producto: int
+    nombre: str
+    codigo_barras: str
+    formato_codigo: str
+    precio_base: Decimal
+    tarifa_iva: Decimal
+    precio_final: Decimal
+    unidad_medida: str
+    copias: int
+
+
 class InventoryMovementRead(BaseModel):
     id_mov_inv: int
     id_producto: int

@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.modules.catalog.models import Category, Product
@@ -33,6 +33,19 @@ class ProductRepository:
 
     def get_by_barcode(self, barcode: str) -> Product | None:
         return self.db.scalar(select(Product).where(Product.codigo_barras == barcode))
+
+    def search(self, barcode: str | None = None, name: str | None = None, limit: int = 20) -> list[Product]:
+        statement = select(Product).where(Product.activo.is_(True))
+        filters = []
+        if barcode:
+            filters.append(Product.codigo_barras == barcode.strip())
+        if name:
+            filters.append(Product.nombre.ilike(f"%{name.strip()}%"))
+        if filters:
+            statement = statement.where(or_(*filters))
+        else:
+            return []
+        return list(self.db.scalars(statement.order_by(Product.nombre).limit(limit)))
 
     def list(self, offset: int = 0, limit: int = 100, active_only: bool = True) -> list[Product]:
         statement = select(Product)
