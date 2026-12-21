@@ -54,7 +54,7 @@ CI ejecuta migraciones sobre PostgreSQL 16, Ruff y Pytest. Las pruebas de flujos
 - Inventario: generación de etiquetas por selección de productos y categoría, además de compra recibida.
 - POS: suspensión/recuperación, consumo FEFO, actualización de efectivo y rollback cuando el stock no está disponible.
 - Exportaciones: CSV UTF-8, XLSX, PDF y escape de caracteres especiales.
-- PostgreSQL: migraciones y protección append-only de auditoría.
+- PostgreSQL: migraciones y protección append-only de auditoría; API de consulta filtra por entidad, acción, usuario y fechas y devuelve valores JSON decodificados.
 - Cantidades: enteros para unidad y fracciones para kg/litro.
 
 Los escenarios restantes de la tabla siguen pendientes de ejecución manual o de ampliar las pruebas automatizadas. El resultado verde de CI no sustituye la aceptación con el grupo.
