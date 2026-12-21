@@ -8,7 +8,8 @@ class Customer(Base):
     __tablename__ = "cliente"
 
     id_cliente: Mapped[int] = mapped_column(primary_key=True)
-    tipo_doc: Mapped[str] = mapped_column(String(15), nullable=False)
+    # "CONSUMIDOR_FINAL" is a valid internal document type and needs 16 chars.
+    tipo_doc: Mapped[str] = mapped_column(String(20), nullable=False)
     identificacion: Mapped[str] = mapped_column(String(20), unique=True, nullable=False, index=True)
     nombres_razon_social: Mapped[str] = mapped_column(String(120), nullable=False)
     telefono: Mapped[str | None] = mapped_column(String(20))
