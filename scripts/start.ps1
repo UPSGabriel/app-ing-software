@@ -6,7 +6,25 @@ Write-Host "=== Sistema de Gestión de Minimercado ===" -ForegroundColor Cyan
 
 if (-not (Test-Path ".env")) {
     Copy-Item ".env.example" ".env"
-    Write-Host "Se creó .env a partir de .env.example." -ForegroundColor Yellow
+
+    $SecretBytes = New-Object byte[] 48
+    $PasswordBytes = New-Object byte[] 24
+    $Generator = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $Generator.GetBytes($SecretBytes)
+        $Generator.GetBytes($PasswordBytes)
+    }
+    finally {
+        $Generator.Dispose()
+    }
+    $SecretKey = [System.BitConverter]::ToString($SecretBytes).Replace("-", "")
+    $DatabasePassword = [System.BitConverter]::ToString($PasswordBytes).Replace("-", "")
+
+    $Environment = Get-Content ".env" -Raw
+    $Environment = [regex]::Replace($Environment, '(?m)^SECRET_KEY=.*$', "SECRET_KEY=$SecretKey")
+    $Environment = [regex]::Replace($Environment, '(?m)^POSTGRES_PASSWORD=.*$', "POSTGRES_PASSWORD=$DatabasePassword")
+    Set-Content -Path ".env" -Value $Environment -Encoding ASCII
+    Write-Host "Se creó .env con secretos aleatorios locales." -ForegroundColor Yellow
 }
 
 docker compose version | Out-Null

@@ -31,7 +31,7 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
 
     user = db.get(User, user_id)
     session = db.scalar(select(UserSession).where(UserSession.jti == jti))
-    if user is None or session is None or not user.activo or session.revocada_en is not None:
+    if user is None or session is None or session.id_usuario != user_id or not user.activo or session.revocada_en is not None:
         raise credentials_error
 
     now = datetime.now(timezone.utc)
