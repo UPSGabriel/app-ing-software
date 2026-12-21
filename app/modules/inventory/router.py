@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import require_permissions, require_roles
 from app.db.session import get_db
 from app.integrations.printing import LocalEscPosPrintAgent
-from app.modules.inventory.schemas import InventoryAdjustmentCreate, InventoryAlertRead, InventoryLabelCreate, InventoryLabelRead, InventoryMovementRead
+from app.modules.inventory.schemas import InventoryAdjustmentCreate, InventoryAlertRead, InventoryLabelBatchCreate, InventoryLabelCreate, InventoryLabelRead, InventoryMovementRead
 from app.modules.inventory.service import InventoryService
 
 router = APIRouter(prefix="/inventory", tags=["Inventario"])
@@ -32,6 +32,17 @@ def get_product_label(product_id: int, db: DbSession, _: Annotated[object, Depen
 def print_product_label(product_id: int, payload: InventoryLabelCreate, db: DbSession, actor=Depends(require_permissions("inventory:write"))):
     label = InventoryService(db).label_data(product_id, payload)
     return LocalEscPosPrintAgent().send_label(label)
+
+
+@router.post("/labels/batch", response_model=list[InventoryLabelRead], summary="Preparar etiquetas por selección, categoría o compra")
+def get_batch_labels(payload: InventoryLabelBatchCreate, db: DbSession, _: Annotated[object, Depends(require_permissions("inventory:read"))]):
+    return InventoryService(db).label_batch(payload)
+
+
+@router.post("/labels/batch/print", summary="Enviar lote de etiquetas al agente local ESC/POS")
+def print_batch_labels(payload: InventoryLabelBatchCreate, db: DbSession, actor=Depends(require_permissions("inventory:write"))):
+    labels = InventoryService(db).label_batch(payload)
+    return LocalEscPosPrintAgent().send_label_batch(labels)
 
 
 @router.post("/adjustments", summary="Registrar ajuste o merma con autorización de administrador")
