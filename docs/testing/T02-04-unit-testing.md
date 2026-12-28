@@ -44,7 +44,7 @@ Las pruebas comprueban resultados, errores esperados, cambios persistidos y efec
 
 ## Resultados verificados
 
-La ejecución de GitHub Actions **#206** finalizó correctamente sobre el commit `af5eb1cf2452628f77a88067933279a6a8575ecf` de la rama `feat/fastapi-backend`.
+La ejecución de GitHub Actions **#209** finalizó correctamente sobre el commit `14aef8fb67295958a458d25a9ffa49bffe2c2442` de la rama `feat/fastapi-backend`.
 
 | Comprobación | Resultado |
 |---|---:|
@@ -59,7 +59,7 @@ La ejecución de GitHub Actions **#206** finalizó correctamente sobre el commit
 
 Pytest registró una advertencia de compatibilidad de Starlette/httpx; no afectó el resultado de las pruebas. El artefacto `sgm-coverage-report` conserva los reportes HTML y XML de esta ejecución.
 
-**Evidencia CI:** https://github.com/UPSGabriel/app-ing-software/actions/runs/52228963394
+**Evidencia CI:** https://github.com/UPSGabriel/app-ing-software/actions/runs/52229218483
 
 ## Ejecución local
 
