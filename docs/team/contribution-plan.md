@@ -20,6 +20,17 @@ La distribución es una propuesta inicial. Debe ser aprobada por el grupo y ajus
 - #5 Clientes, reportes y exportaciones.
 - #6 Migraciones, pruebas, CI, documentación y operación LAN.
 
+## T02.04 — distribución propuesta de pruebas
+
+| Integrante | Área de pruebas propuesta | Evidencia individual requerida |
+|---|---|---|
+| Gabriel | Cobertura, CI, autenticación, sesiones y seguridad | Commits de configuración y pruebas en la rama de trabajo |
+| Sebastián | Proveedores, compras y recepción parcial | Pruebas añadidas o revisadas en una rama y PR propios |
+| Juan Diego | Inventario, lotes FEFO, movimientos y caja | Pruebas añadidas o revisadas en una rama y PR propios |
+| Daniel | Clientes, reportes y exportaciones | Pruebas añadidas o revisadas en una rama y PR propios |
+
+Esta tabla es una asignación propuesta, no una declaración de aportes ya completados. Cada integrante debe realizar y registrar su propia contribución.
+
 ## Reglas de colaboración
 
 1. Cada integrante debe compartir su usuario de GitHub para asignar Issues.
@@ -32,11 +43,11 @@ La distribución es una propuesta inicial. Debe ser aprobada por el grupo y ajus
 
 ## Estado actual de contribuciones
 
-La implementación inicial fue publicada desde la cuenta UPSGabriel en la rama feat/fastapi-backend y se mantiene en un PR en borrador. Las contribuciones individuales de los otros tres integrantes todavía no están registradas. No se debe presentar la distribución propuesta como si ya fueran aportes realizados.
+La implementación y los cambios de cobertura de esta etapa están publicados desde la cuenta UPSGabriel en la rama `feat/fastapi-backend`. Las contribuciones individuales de los otros tres integrantes todavía no están registradas. No se debe presentar la distribución propuesta como si fueran aportes realizados.
 
 ## Datos pendientes
 
 - Confirmar los usuarios GitHub de Sebastián, Juan y Daniel.
-- Aprobar la distribución de módulos.
+- Aprobar la distribución de módulos y pruebas.
 - Asignar Issues en GitHub.
-- Registrar PRs y commits individuales reales.
+- Registrar PRs, revisiones y commits individuales reales.
