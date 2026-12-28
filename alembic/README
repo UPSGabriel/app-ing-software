@@ -1,0 +1,10 @@
+SGM database migrations
+
+Apply the schema:
+    alembic upgrade head
+
+Create a migration after changing SQLAlchemy models:
+    alembic revision --autogenerate -m "describe change"
+
+Review generated migration SQL before applying it. Never edit a migration that has already
+been applied to a shared or production database; create a new revision instead.

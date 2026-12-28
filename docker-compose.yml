@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: sgm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sgm_db}
+      POSTGRES_USER: ${POSTGRES_USER:-sgm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sgm_dev_password}
+      TZ: America/Guayaquil
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - sgm_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sgm} -d ${POSTGRES_DB:-sgm_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sgm-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      TZ: America/Guayaquil
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sgm}:${POSTGRES_PASSWORD:-sgm_dev_password}@db:5432/${POSTGRES_DB:-sgm_db}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  sgm_postgres_data:
