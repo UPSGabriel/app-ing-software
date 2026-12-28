@@ -42,6 +42,25 @@ La cobertura informada es cobertura de sentencias/líneas ejecutables. No se dec
 
 Las pruebas comprueban resultados, errores esperados, cambios persistidos y efectos secundarios relevantes. No se considera suficiente ejecutar un método sin verificar su comportamiento.
 
+## Resultados verificados
+
+La ejecución de GitHub Actions **#206** finalizó correctamente sobre el commit `af5eb1cf2452628f77a88067933279a6a8575ecf` de la rama `feat/fastapi-backend`.
+
+| Comprobación | Resultado |
+|---|---:|
+| Pruebas automatizadas | 50 aprobadas |
+| Cobertura total de sentencias | 65.8% |
+| Sentencias cubiertas | 1,811 de 2,752 |
+| Umbral obligatorio | 60% — aprobado |
+| Ruff | All checks passed |
+| Migraciones PostgreSQL 16 | Aprobadas |
+| Construcción de imagen Docker | Aprobada |
+| Arranque del contenedor y health check | Aprobados |
+
+Pytest registró una advertencia de compatibilidad de Starlette/httpx; no afectó el resultado de las pruebas. El artefacto `sgm-coverage-report` conserva los reportes HTML y XML de esta ejecución.
+
+**Evidencia CI:** https://github.com/UPSGabriel/app-ing-software/actions/runs/52228963394
+
 ## Ejecución local
 
 Con Docker Desktop activo y los servicios iniciados:
