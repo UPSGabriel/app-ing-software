@@ -47,8 +47,18 @@ jobs:
         run: alembic upgrade head
       - name: Ruff
         run: ruff check .
-      - name: Pytest
-        run: pytest --cov=app --cov-report=term-missing
+      - name: Pytest and coverage (minimum 60%)
+        run: pytest --cov-report=html:htmlcov --cov-report=xml:coverage.xml
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sgm-coverage-report
+          path: |
+            htmlcov/
+            coverage.xml
+          if-no-files-found: warn
+          retention-days: 30
       - name: Build Docker image
         run: docker build --tag sgm-backend-ci .
       - name: Docker runtime smoke test
